@@ -1,0 +1,131 @@
+table fact_hourly_load
+	lineageTag: 20000000-0000-4000-8000-000000000003
+
+	column date_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 20000000-0000-4000-8000-000000000301
+		summarizeBy: none
+		sourceColumn: date_key
+
+	column hour_num
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 20000000-0000-4000-8000-000000000302
+		summarizeBy: none
+		sourceColumn: hour_num
+
+	column timestamp_local
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: 20000000-0000-4000-8000-000000000303
+		summarizeBy: none
+		sourceColumn: timestamp_local
+
+	column ontario_demand_mw
+		dataType: double
+		formatString: #,0.0
+		lineageTag: 20000000-0000-4000-8000-000000000304
+		summarizeBy: none
+		sourceColumn: ontario_demand_mw
+
+	column market_demand_mw
+		dataType: double
+		formatString: #,0.0
+		lineageTag: 20000000-0000-4000-8000-000000000305
+		summarizeBy: none
+		sourceColumn: market_demand_mw
+
+	column temp_c
+		dataType: double
+		formatString: 0.0
+		lineageTag: 20000000-0000-4000-8000-000000000306
+		summarizeBy: none
+		sourceColumn: temp_c
+
+	column apparent_temp_c
+		dataType: double
+		formatString: 0.0
+		lineageTag: 20000000-0000-4000-8000-000000000307
+		summarizeBy: none
+		sourceColumn: apparent_temp_c
+
+	column hdd
+		dataType: double
+		formatString: 0.0
+		lineageTag: 20000000-0000-4000-8000-000000000308
+		summarizeBy: none
+		sourceColumn: hdd
+
+	column cdd
+		dataType: double
+		formatString: 0.0
+		lineageTag: 20000000-0000-4000-8000-000000000309
+		summarizeBy: none
+		sourceColumn: cdd
+
+	column expected_demand_mw
+		dataType: double
+		formatString: #,0.0
+		lineageTag: 20000000-0000-4000-8000-000000000310
+		summarizeBy: none
+		sourceColumn: expected_demand_mw
+
+	column residual_mw
+		dataType: double
+		formatString: +#,0.0;-#,0.0;0.0
+		lineageTag: 20000000-0000-4000-8000-000000000311
+		summarizeBy: none
+		sourceColumn: residual_mw
+
+	column residual_zscore
+		dataType: double
+		formatString: +0.00;-0.00;0.00
+		lineageTag: 20000000-0000-4000-8000-000000000312
+		summarizeBy: none
+		sourceColumn: residual_zscore
+
+	column is_anomaly
+		dataType: boolean
+		formatString: "TRUE";"TRUE";"FALSE"
+		lineageTag: 20000000-0000-4000-8000-000000000313
+		summarizeBy: none
+		sourceColumn: is_anomaly
+
+	column anomaly_type
+		dataType: string
+		lineageTag: 20000000-0000-4000-8000-000000000314
+		summarizeBy: none
+		sourceColumn: anomaly_type
+
+	column anomaly_severity
+		dataType: string
+		lineageTag: 20000000-0000-4000-8000-000000000315
+		summarizeBy: none
+		sourceColumn: anomaly_severity
+
+	column anomaly_driver
+		dataType: string
+		lineageTag: 20000000-0000-4000-8000-000000000316
+		summarizeBy: none
+		sourceColumn: anomaly_driver
+
+	partition fact_hourly_load = m
+		mode: import
+		source =
+			let
+			    Source = Csv.Document(File.Contents(DataFolder & "/fact_hourly_load.csv"), [Delimiter=",", Columns=16, Encoding=65001, QuoteStyle=QuoteStyle.None]),
+			    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+			    ChangedType = Table.TransformColumnTypes(PromotedHeaders, {
+			        {"date_key", Int64.Type}, {"hour_num", Int64.Type}, {"timestamp_local", type datetime},
+			        {"ontario_demand_mw", type number}, {"market_demand_mw", type number},
+			        {"temp_c", type number}, {"apparent_temp_c", type number},
+			        {"hdd", type number}, {"cdd", type number},
+			        {"expected_demand_mw", type number}, {"residual_mw", type number},
+			        {"residual_zscore", type number}, {"is_anomaly", type logical},
+			        {"anomaly_type", type text}, {"anomaly_severity", type text}, {"anomaly_driver", type text}
+			    })
+			in
+			    ChangedType

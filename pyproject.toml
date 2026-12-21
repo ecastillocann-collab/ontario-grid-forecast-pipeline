@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ontario-grid-forecast"
+version = "1.0.0"
+description = "Ontario IESO Hourly Grid Load Forecasting & Peak Anomaly Detection Pipeline"
+requires-python = ">=3.11"
+dependencies = [
+    "duckdb>=1.1.0",
+    "numpy>=2.0.0",
+    "pandas>=2.2.0",
+    "pyarrow>=17.0.0",
+    "requests>=2.32.0",
+    "scikit-learn>=1.5.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

@@ -1,0 +1,19 @@
+relationship rel_hourly_load_date
+	fromColumn: fact_hourly_load.date_key
+	toColumn: dim_date.date_key
+	crossFilteringBehavior: oneDirection
+
+relationship rel_forecast_7d_date
+	fromColumn: fact_forecast_7d.date_key
+	toColumn: dim_date.date_key
+	crossFilteringBehavior: oneDirection
+
+relationship rel_hourly_load_hour
+	fromColumn: fact_hourly_load.hour_num
+	toColumn: dim_hour.hour_num
+	crossFilteringBehavior: oneDirection
+
+relationship rel_forecast_7d_hour
+	fromColumn: fact_forecast_7d.hour_num
+	toColumn: dim_hour.hour_num
+	crossFilteringBehavior: oneDirection

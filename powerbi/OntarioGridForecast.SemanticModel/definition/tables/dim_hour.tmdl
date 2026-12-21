@@ -1,0 +1,45 @@
+table dim_hour
+	lineageTag: 20000000-0000-4000-8000-000000000002
+
+	column hour_num
+		dataType: int64
+		isKey
+		formatString: 0
+		lineageTag: 20000000-0000-4000-8000-000000000201
+		summarizeBy: none
+		sourceColumn: hour_num
+
+	column hour_label
+		dataType: string
+		lineageTag: 20000000-0000-4000-8000-000000000202
+		summarizeBy: none
+		sourceColumn: hour_label
+		sortByColumn: hour_num
+
+	column peak_period
+		dataType: string
+		lineageTag: 20000000-0000-4000-8000-000000000203
+		summarizeBy: none
+		sourceColumn: peak_period
+		sortByColumn: peak_period_sort
+
+	column peak_period_sort
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 20000000-0000-4000-8000-000000000204
+		summarizeBy: none
+		sourceColumn: peak_period_sort
+
+	partition dim_hour = m
+		mode: import
+		source =
+			let
+			    Source = Csv.Document(File.Contents(DataFolder & "/dim_hour.csv"), [Delimiter=",", Columns=3, Encoding=65001, QuoteStyle=QuoteStyle.None]),
+			    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+			    ChangedType = Table.TransformColumnTypes(PromotedHeaders, {
+			        {"hour_num", Int64.Type}, {"hour_label", type text}, {"peak_period", type text}
+			    }),
+			    AddedSort = Table.AddColumn(ChangedType, "peak_period_sort", each if [peak_period] = "Off-Peak" then 1 else if [peak_period] = "Mid-Peak" then 2 else 3, Int64.Type)
+			in
+			    AddedSort

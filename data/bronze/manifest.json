@@ -1,0 +1,105 @@
+{
+  "updated_at_utc": "2026-12-21T11:55:50.714853+00:00",
+  "file_count": 11,
+  "files": [
+    {
+      "source_url": "https://reports-public.ieso.ca/public/Demand/PUB_Demand_2022.csv",
+      "file_path": "ieso_demand_2022.csv",
+      "sha256": "f9b418bfa2f2ba927824c0f386d7d3de7c0cac0092be2c6faf4f0b74ef58c87a",
+      "bytes": 224590,
+      "fetched_at_utc": "2026-12-21T11:51:25.553290+00:00",
+      "immutable": true,
+      "status": "updated"
+    },
+    {
+      "source_url": "https://reports-public.ieso.ca/public/Demand/PUB_Demand_2023.csv",
+      "file_path": "ieso_demand_2023.csv",
+      "sha256": "bd7492cd1a14329b45fbf2b7d00cb7e70802d30c158458ec08dbe29b76702310",
+      "bytes": 224590,
+      "fetched_at_utc": "2026-12-21T11:51:26.651529+00:00",
+      "immutable": true,
+      "status": "updated"
+    },
+    {
+      "source_url": "https://reports-public.ieso.ca/public/Demand/PUB_Demand_2024.csv",
+      "file_path": "ieso_demand_2024.csv",
+      "sha256": "aae5bcedb4c666caf5b98d0ef6603b1b9e355f8407e241d796f6763afce7dee1",
+      "bytes": 225205,
+      "fetched_at_utc": "2026-12-21T11:51:27.882054+00:00",
+      "immutable": true,
+      "status": "updated"
+    },
+    {
+      "source_url": "https://reports-public.ieso.ca/public/Demand/PUB_Demand_2025.csv",
+      "file_path": "ieso_demand_2025.csv",
+      "sha256": "24d5dfabd8854b35acee4af186143d1835d7516c6e82f7ab8ae2797453d4d488",
+      "bytes": 224565,
+      "fetched_at_utc": "2026-12-21T11:51:28.894196+00:00",
+      "immutable": true,
+      "status": "updated"
+    },
+    {
+      "source_url": "https://reports-public.ieso.ca/public/Demand/PUB_Demand.csv",
+      "file_path": "ieso_demand_current.csv",
+      "sha256": "4a6816643731ccf1259a4bd0695f61931e05e1b933fb17694507092353b213e7",
+      "bytes": 217235,
+      "fetched_at_utc": "2026-12-21T11:55:49.781559+00:00",
+      "immutable": false,
+      "status": "unchanged"
+    },
+    {
+      "source_url": "https://archive-api.open-meteo.com/v1/archive?latitude=43.6532&longitude=-79.3832&start_date=2022-01-01&end_date=2022-12-31&hourly=temperature_2m%2Crelative_humidity_2m%2Cwind_speed_10m%2Capparent_temperature&timezone=America%2FToronto",
+      "file_path": "open_meteo_archive_2022.json",
+      "sha256": "0ab6fe6d121be94f523e1b2339a70f8400d4cbd363bfb82cd3edf29546abe0d7",
+      "bytes": 318676,
+      "fetched_at_utc": "2026-12-21T11:51:31.734154+00:00",
+      "immutable": true,
+      "status": "updated"
+    },
+    {
+      "source_url": "https://archive-api.open-meteo.com/v1/archive?latitude=43.6532&longitude=-79.3832&start_date=2023-01-01&end_date=2023-12-31&hourly=temperature_2m%2Crelative_humidity_2m%2Cwind_speed_10m%2Capparent_temperature&timezone=America%2FToronto",
+      "file_path": "open_meteo_archive_2023.json",
+      "sha256": "7308ec2c4ba84f1caba99715a0f2dd7ff8376974cf725c9ed7718e6142473217",
+      "bytes": 316744,
+      "fetched_at_utc": "2026-12-21T11:51:32.425681+00:00",
+      "immutable": true,
+      "status": "updated"
+    },
+    {
+      "source_url": "https://archive-api.open-meteo.com/v1/archive?latitude=43.6532&longitude=-79.3832&start_date=2024-01-01&end_date=2024-12-31&hourly=temperature_2m%2Crelative_humidity_2m%2Cwind_speed_10m%2Capparent_temperature&timezone=America%2FToronto",
+      "file_path": "open_meteo_archive_2024.json",
+      "sha256": "75043ed761b5a5eb0e3f6b97f3b9b3c633a68411ba0d93b07db45d9e13433c7f",
+      "bytes": 317701,
+      "fetched_at_utc": "2026-12-21T11:51:33.306019+00:00",
+      "immutable": true,
+      "status": "updated"
+    },
+    {
+      "source_url": "https://archive-api.open-meteo.com/v1/archive?latitude=43.6532&longitude=-79.3832&start_date=2025-01-01&end_date=2025-12-31&hourly=temperature_2m%2Crelative_humidity_2m%2Cwind_speed_10m%2Capparent_temperature&timezone=America%2FToronto",
+      "file_path": "open_meteo_archive_2025.json",
+      "sha256": "b92e9a075efd185b44702ca11dec97eb7ec8a4b0f8162f50ce50f7ed194359c0",
+      "bytes": 318443,
+      "fetched_at_utc": "2026-12-21T11:51:34.033053+00:00",
+      "immutable": true,
+      "status": "updated"
+    },
+    {
+      "source_url": "https://archive-api.open-meteo.com/v1/archive?latitude=43.6532&longitude=-79.3832&start_date=2026-01-01&end_date=2026-12-20&hourly=temperature_2m%2Crelative_humidity_2m%2Cwind_speed_10m%2Capparent_temperature&timezone=America%2FToronto",
+      "file_path": "open_meteo_archive_2026.json",
+      "sha256": "f86ac207cd3f05a90aec6270b0a4a2a5cc49b8feaad4213b40a2a169209c7f1b",
+      "bytes": 307830,
+      "fetched_at_utc": "2026-12-21T11:55:50.547552+00:00",
+      "immutable": false,
+      "status": "updated"
+    },
+    {
+      "source_url": "https://api.open-meteo.com/v1/forecast?latitude=43.6532&longitude=-79.3832&hourly=temperature_2m%2Crelative_humidity_2m%2Cwind_speed_10m%2Capparent_temperature&timezone=America%2FToronto&past_days=10&forecast_days=9",
+      "file_path": "open_meteo_forecast_7d.json",
+      "sha256": "a2c5a07394634c93b204ea9cbf1f14c903f3c3519f051826fc8925c8031f321e",
+      "bytes": 16689,
+      "fetched_at_utc": "2026-12-21T11:55:50.714120+00:00",
+      "immutable": false,
+      "status": "updated"
+    }
+  ]
+}

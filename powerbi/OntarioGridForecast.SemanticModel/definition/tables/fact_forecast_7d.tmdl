@@ -1,0 +1,82 @@
+table fact_forecast_7d
+	lineageTag: 20000000-0000-4000-8000-000000000004
+
+	column forecast_run_ts
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: 20000000-0000-4000-8000-000000000401
+		summarizeBy: none
+		sourceColumn: forecast_run_ts
+
+	column date_key
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 20000000-0000-4000-8000-000000000402
+		summarizeBy: none
+		sourceColumn: date_key
+
+	column hour_num
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 20000000-0000-4000-8000-000000000403
+		summarizeBy: none
+		sourceColumn: hour_num
+
+	column timestamp_local
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: 20000000-0000-4000-8000-000000000404
+		summarizeBy: none
+		sourceColumn: timestamp_local
+
+	column temp_c_forecast
+		dataType: double
+		formatString: 0.0
+		lineageTag: 20000000-0000-4000-8000-000000000405
+		summarizeBy: none
+		sourceColumn: temp_c_forecast
+
+	column forecast_mw
+		dataType: double
+		formatString: #,0.0
+		lineageTag: 20000000-0000-4000-8000-000000000406
+		summarizeBy: none
+		sourceColumn: forecast_mw
+
+	column lower_90_mw
+		dataType: double
+		formatString: #,0.0
+		lineageTag: 20000000-0000-4000-8000-000000000407
+		summarizeBy: none
+		sourceColumn: lower_90_mw
+
+	column upper_90_mw
+		dataType: double
+		formatString: #,0.0
+		lineageTag: 20000000-0000-4000-8000-000000000408
+		summarizeBy: none
+		sourceColumn: upper_90_mw
+
+	column baseline_mw
+		dataType: double
+		formatString: #,0.0
+		lineageTag: 20000000-0000-4000-8000-000000000409
+		summarizeBy: none
+		sourceColumn: baseline_mw
+
+	partition fact_forecast_7d = m
+		mode: import
+		source =
+			let
+			    Source = Csv.Document(File.Contents(DataFolder & "/fact_forecast_7d.csv"), [Delimiter=",", Columns=9, Encoding=65001, QuoteStyle=QuoteStyle.None]),
+			    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+			    ChangedType = Table.TransformColumnTypes(PromotedHeaders, {
+			        {"forecast_run_ts", type datetimezone}, {"date_key", Int64.Type}, {"hour_num", Int64.Type},
+			        {"timestamp_local", type datetime}, {"temp_c_forecast", type number},
+			        {"forecast_mw", type number}, {"lower_90_mw", type number},
+			        {"upper_90_mw", type number}, {"baseline_mw", type number}
+			    })
+			in
+			    ChangedType

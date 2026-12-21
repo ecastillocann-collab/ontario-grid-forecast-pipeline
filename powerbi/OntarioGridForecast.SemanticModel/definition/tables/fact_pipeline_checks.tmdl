@@ -1,0 +1,53 @@
+table fact_pipeline_checks
+	lineageTag: 20000000-0000-4000-8000-000000000006
+
+	column run_ts
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: 20000000-0000-4000-8000-000000000601
+		summarizeBy: none
+		sourceColumn: run_ts
+
+	column layer
+		dataType: string
+		lineageTag: 20000000-0000-4000-8000-000000000602
+		summarizeBy: none
+		sourceColumn: layer
+
+	column check_name
+		dataType: string
+		lineageTag: 20000000-0000-4000-8000-000000000603
+		summarizeBy: none
+		sourceColumn: check_name
+
+	column status
+		dataType: string
+		lineageTag: 20000000-0000-4000-8000-000000000604
+		summarizeBy: none
+		sourceColumn: status
+
+	column metric_value
+		dataType: double
+		formatString: #,0.##
+		lineageTag: 20000000-0000-4000-8000-000000000605
+		summarizeBy: none
+		sourceColumn: metric_value
+
+	column notes
+		dataType: string
+		lineageTag: 20000000-0000-4000-8000-000000000606
+		summarizeBy: none
+		sourceColumn: notes
+
+	partition fact_pipeline_checks = m
+		mode: import
+		source =
+			let
+			    Source = Csv.Document(File.Contents(DataFolder & "/fact_pipeline_checks.csv"), [Delimiter=",", Columns=6, Encoding=65001, QuoteStyle=QuoteStyle.None]),
+			    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+			    ChangedType = Table.TransformColumnTypes(PromotedHeaders, {
+			        {"run_ts", type datetimezone}, {"layer", type text}, {"check_name", type text},
+			        {"status", type text}, {"metric_value", type number}, {"notes", type text}
+			    })
+			in
+			    ChangedType

@@ -1,0 +1,10 @@
+run_ts,layer,check_name,status,metric_value,notes
+2026-12-21T11:56:20Z,bronze,manifest_files_present,PASS,11.0,Bronze IESO + Open-Meteo files tracked in SHA-256 manifest
+2026-12-21T11:56:20Z,silver,quarantine_reject_count,PASS,24.0,Rows quarantined in silver_rejects by DQ gate
+2026-12-21T11:56:20Z,gold,fact_hourly_load_row_count,PASS,43536.0,Hourly demand rows from 2022-01-01 to 2026-12-20
+2026-12-21T11:56:20Z,gold,fact_hourly_load_pk_unique,PASS,0.0,"Zero duplicate (date_key, hour_num) primary keys"
+2026-12-21T11:56:20Z,gold,fact_hourly_load_no_null_core,PASS,0.0,Zero nulls in ontario_demand_mw and temp_c
+2026-12-21T11:56:20Z,forecast,backtest_beats_seasonal_naive,PASS,3.0096,ML MAPE 3.56% vs SeasonalNaive 6.57%
+2026-12-21T11:56:20Z,forecast,forecast_7d_row_count,PASS,168.0,168 hourly rows for 7-day forward horizon
+2026-12-21T11:56:20Z,forecast,forecast_90pct_interval_ordered,PASS,1.0,lower_90_mw <= forecast_mw <= upper_90_mw
+2026-12-21T11:56:20Z,anomaly,weather_adjusted_anomalies_detected,PASS,1134.0,Hours with |residual_zscore| >= 2.5

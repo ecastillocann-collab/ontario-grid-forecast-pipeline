@@ -1,0 +1,226 @@
+// =============================================================================
+// Ontario Grid Load Forecasting & Peak Anomaly — Explicit DAX Measures
+// Semantic Model: OntarioGridForecast.SemanticModel (_Measures table)
+// Author: Erick Castillo-Canas
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// Display Folder: Demand
+// -----------------------------------------------------------------------------
+
+// Maximum hourly Ontario electricity demand (MW) in the active filter context.
+[Peak Demand MW] :=
+    MAX(fact_hourly_load[ontario_demand_mw])
+
+// Mean hourly Ontario electricity demand (MW) across active hours.
+[Avg Hourly Demand MW] :=
+    AVERAGE(fact_hourly_load[ontario_demand_mw])
+
+// Total Ontario electricity consumed in gigawatt-hours (1 GWh = 1,000 MWh).
+[Total Energy GWh] :=
+    DIVIDE(SUM(fact_hourly_load[ontario_demand_mw]), 1000)
+
+// Year-over-year percentage change in average hourly demand vs the same period last year.
+[YoY Demand Delta %] :=
+    VAR _CurrAvg = [Avg Hourly Demand MW]
+    VAR _PriorAvg =
+        CALCULATE(
+            [Avg Hourly Demand MW],
+            SAMEPERIODLASTYEAR(dim_date[date])
+        )
+    RETURN
+        DIVIDE(_CurrAvg - _PriorAvg, _PriorAvg)
+
+// Share of total Ontario energy consumed during IESO On-Peak hours (11:00–17:00).
+[On-Peak Share %] :=
+    VAR _OnPeak =
+        CALCULATE(
+            SUM(fact_hourly_load[ontario_demand_mw]),
+            dim_hour[peak_period] = "On-Peak"
+        )
+    VAR _Total =
+        CALCULATE(
+            SUM(fact_hourly_load[ontario_demand_mw]),
+            ALL(dim_hour[peak_period])
+        )
+    RETURN
+        DIVIDE(_OnPeak, _Total)
+
+// -----------------------------------------------------------------------------
+// Display Folder: Forecast
+// -----------------------------------------------------------------------------
+
+// Highest predicted hourly Ontario demand across the 7-day forward horizon (168 hours).
+[7-Day Forecast Peak MW] :=
+    MAX(fact_forecast_7d[forecast_mw])
+
+// Average predicted hourly demand over the 7-day forecast horizon.
+[Forecast Avg MW] :=
+    AVERAGE(fact_forecast_7d[forecast_mw])
+
+// Average 168-hour seasonal naive baseline demand over the 7-day forecast horizon.
+[Baseline Avg MW] :=
+    AVERAGE(fact_forecast_7d[baseline_mw])
+
+// Mean width of the calibrated 90% prediction interval (upper_90_mw minus lower_90_mw).
+[90% Band Width MW] :=
+    AVERAGEX(fact_forecast_7d, fact_forecast_7d[upper_90_mw] - fact_forecast_7d[lower_90_mw])
+
+// Average hourly delta between the weather-aware ML forecast and the 168h seasonal naive baseline.
+[Forecast vs Baseline MW] :=
+    AVERAGEX(fact_forecast_7d, fact_forecast_7d[forecast_mw] - fact_forecast_7d[baseline_mw])
+
+// Percentage difference between the 7-day weather-aware forecast average and the 168h baseline.
+[Forecast vs Baseline %] :=
+    DIVIDE([Forecast Avg MW] - [Baseline Avg MW], [Baseline Avg MW])
+
+// -----------------------------------------------------------------------------
+// Display Folder: Anomalies
+// -----------------------------------------------------------------------------
+
+// Count of hours where weather-adjusted residual |z-score| >= 2.5.
+[Anomaly Hours] :=
+    CALCULATE(
+        COUNTROWS(fact_hourly_load),
+        fact_hourly_load[is_anomaly] = TRUE()
+    )
+
+// Count of positive anomaly hours (actual demand significantly above weather-adjusted expectation).
+[Surge Hours] :=
+    CALCULATE(
+        COUNTROWS(fact_hourly_load),
+        fact_hourly_load[is_anomaly] = TRUE(),
+        fact_hourly_load[residual_mw] > 0
+    )
+
+// Count of negative anomaly hours (actual demand significantly below weather-adjusted expectation).
+[Drop Hours] :=
+    CALCULATE(
+        COUNTROWS(fact_hourly_load),
+        fact_hourly_load[is_anomaly] = TRUE(),
+        fact_hourly_load[residual_mw] < 0
+    )
+
+// Count of severe anomaly hours (|z-score| >= 3.5).
+[Severe Anomaly Hours] :=
+    CALCULATE(
+        COUNTROWS(fact_hourly_load),
+        fact_hourly_load[is_anomaly] = TRUE(),
+        fact_hourly_load[anomaly_severity] = "Severe"
+    )
+
+// Largest single-hour positive demand surge above weather-adjusted expected load.
+[Max Positive Residual MW] :=
+    MAX(fact_hourly_load[residual_mw])
+
+// Largest single-hour negative demand drop below weather-adjusted expected load.
+[Max Negative Residual MW] :=
+    MIN(fact_hourly_load[residual_mw])
+
+// Percentage of observed hours flagged as weather-adjusted load anomalies.
+[Anomaly Rate %] :=
+    DIVIDE([Anomaly Hours], COUNTROWS(fact_hourly_load))
+
+// -----------------------------------------------------------------------------
+// Display Folder: Model Accuracy
+// -----------------------------------------------------------------------------
+
+// Overall 12-month walk-forward MAPE for the Weather-Aware HistGradientBoosting model.
+[Model MAPE %] :=
+    VAR _Val =
+        CALCULATE(
+            AVERAGE(fact_backtest_summary[mape]),
+            fact_backtest_summary[model_name] = "HistGradientBoosting",
+            fact_backtest_summary[eval_month] = "ALL",
+            fact_backtest_summary[season] = "ALL",
+            fact_backtest_summary[hour_group] = "ALL"
+        )
+    RETURN
+        DIVIDE(_Val, 100)
+
+// Overall 12-month walk-forward MAPE for the 168-hour Seasonal Naive baseline.
+[Baseline MAPE %] :=
+    VAR _Val =
+        CALCULATE(
+            AVERAGE(fact_backtest_summary[mape]),
+            fact_backtest_summary[model_name] = "SeasonalNaive_168h",
+            fact_backtest_summary[eval_month] = "ALL",
+            fact_backtest_summary[season] = "ALL",
+            fact_backtest_summary[hour_group] = "ALL"
+        )
+    RETURN
+        DIVIDE(_Val, 100)
+
+// Overall 12-month walk-forward Weighted Absolute Percentage Error (WAPE) for HistGradientBoosting.
+[Model WAPE %] :=
+    VAR _Val =
+        CALCULATE(
+            AVERAGE(fact_backtest_summary[wape]),
+            fact_backtest_summary[model_name] = "HistGradientBoosting",
+            fact_backtest_summary[eval_month] = "ALL",
+            fact_backtest_summary[season] = "ALL",
+            fact_backtest_summary[hour_group] = "ALL"
+        )
+    RETURN
+        DIVIDE(_Val, 100)
+
+// Overall 12-month walk-forward Root Mean Squared Error (MW) for HistGradientBoosting.
+[Model RMSE MW] :=
+    CALCULATE(
+        AVERAGE(fact_backtest_summary[rmse_mw]),
+        fact_backtest_summary[model_name] = "HistGradientBoosting",
+        fact_backtest_summary[eval_month] = "ALL",
+        fact_backtest_summary[season] = "ALL",
+        fact_backtest_summary[hour_group] = "ALL"
+    )
+
+// Relative MAPE reduction of HistGradientBoosting vs SeasonalNaive_168h (negative = lower error).
+[MAPE Improvement %] :=
+    DIVIDE([Model MAPE %] - [Baseline MAPE %], [Baseline MAPE %])
+
+// Relative On-Peak MAPE reduction of HistGradientBoosting vs SeasonalNaive_168h.
+[On-Peak MAPE Improvement %] :=
+    VAR _ML =
+        CALCULATE(
+            AVERAGE(fact_backtest_summary[peak_mape]),
+            fact_backtest_summary[model_name] = "HistGradientBoosting",
+            fact_backtest_summary[eval_month] = "ALL",
+            fact_backtest_summary[season] = "ALL",
+            fact_backtest_summary[hour_group] = "ALL"
+        )
+    VAR _BL =
+        CALCULATE(
+            AVERAGE(fact_backtest_summary[peak_mape]),
+            fact_backtest_summary[model_name] = "SeasonalNaive_168h",
+            fact_backtest_summary[eval_month] = "ALL",
+            fact_backtest_summary[season] = "ALL",
+            fact_backtest_summary[hour_group] = "ALL"
+        )
+    RETURN
+        DIVIDE(_ML - _BL, _BL)
+
+// -----------------------------------------------------------------------------
+// Display Folder: Pipeline Health
+// -----------------------------------------------------------------------------
+
+// Count of automated Bronze/Silver/Gold/Forecast/Anomaly quality gates with status PASS.
+[Pipeline Checks Passed] :=
+    CALCULATE(
+        COUNTROWS(fact_pipeline_checks),
+        fact_pipeline_checks[status] = "PASS"
+    )
+
+// Total number of automated data-quality checks executed on the latest pipeline run.
+[Pipeline Total Checks] :=
+    COUNTROWS(fact_pipeline_checks)
+
+// Percentage of automated pipeline quality gates passing.
+[Pipeline Pass Rate %] :=
+    DIVIDE([Pipeline Checks Passed], [Pipeline Total Checks])
+
+// Formatted status callout for the KPI strip (e.g., '9 / 9 PASS').
+[Pipeline Health Label] :=
+    VAR _Passed = [Pipeline Checks Passed]
+    VAR _Total = [Pipeline Total Checks]
+    RETURN
+        FORMAT(_Passed, "0") & " / " & FORMAT(_Total, "0") & IF(_Passed = _Total, " PASS", " CHECK")

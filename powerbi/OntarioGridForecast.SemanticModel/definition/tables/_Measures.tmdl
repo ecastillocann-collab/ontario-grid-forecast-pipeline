@@ -1,0 +1,287 @@
+table _Measures
+	lineageTag: 20000000-0000-4000-8000-000000000099
+
+	/// Maximum hourly Ontario electricity demand (MW) in the active filter context.
+	measure 'Peak Demand MW' = MAX(fact_hourly_load[ontario_demand_mw])
+		formatString: #,0" MW"
+		displayFolder: Demand
+		lineageTag: 30000000-0000-4000-8000-000000000001
+
+	/// Mean hourly Ontario electricity demand (MW) across active hours.
+	measure 'Avg Hourly Demand MW' = AVERAGE(fact_hourly_load[ontario_demand_mw])
+		formatString: #,0" MW"
+		displayFolder: Demand
+		lineageTag: 30000000-0000-4000-8000-000000000002
+
+	/// Total Ontario electricity consumed in gigawatt-hours (1 GWh = 1,000 MWh).
+	measure 'Total Energy GWh' = DIVIDE(SUM(fact_hourly_load[ontario_demand_mw]), 1000)
+		formatString: #,0.0" GWh"
+		displayFolder: Demand
+		lineageTag: 30000000-0000-4000-8000-000000000003
+
+	/// Year-over-year percentage change in average hourly demand vs the same period last year.
+	measure 'YoY Demand Delta %' =
+			VAR _CurrAvg = [Avg Hourly Demand MW]
+			VAR _PriorAvg =
+			    CALCULATE(
+			        [Avg Hourly Demand MW],
+			        SAMEPERIODLASTYEAR(dim_date[date])
+			    )
+			RETURN
+			    DIVIDE(_CurrAvg - _PriorAvg, _PriorAvg)
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Demand
+		lineageTag: 30000000-0000-4000-8000-000000000004
+
+	/// Share of total Ontario energy consumed during IESO On-Peak hours (11:00–17:00).
+	measure 'On-Peak Share %' =
+			VAR _OnPeak =
+			    CALCULATE(
+			        SUM(fact_hourly_load[ontario_demand_mw]),
+			        dim_hour[peak_period] = "On-Peak"
+			    )
+			VAR _Total =
+			    CALCULATE(
+			        SUM(fact_hourly_load[ontario_demand_mw]),
+			        ALL(dim_hour[peak_period])
+			    )
+			RETURN
+			    DIVIDE(_OnPeak, _Total)
+		formatString: 0.0%
+		displayFolder: Demand
+		lineageTag: 30000000-0000-4000-8000-000000000005
+
+	/// Highest predicted hourly Ontario demand across the 7-day forward horizon (168 hours).
+	measure '7-Day Forecast Peak MW' = MAX(fact_forecast_7d[forecast_mw])
+		formatString: #,0" MW"
+		displayFolder: Forecast
+		lineageTag: 30000000-0000-4000-8000-000000000006
+
+	/// Average predicted hourly demand over the 7-day forecast horizon.
+	measure 'Forecast Avg MW' = AVERAGE(fact_forecast_7d[forecast_mw])
+		formatString: #,0" MW"
+		displayFolder: Forecast
+		lineageTag: 30000000-0000-4000-8000-000000000007
+
+	/// Average 168-hour seasonal naive baseline demand over the 7-day forecast horizon.
+	measure 'Baseline Avg MW' = AVERAGE(fact_forecast_7d[baseline_mw])
+		formatString: #,0" MW"
+		displayFolder: Forecast
+		lineageTag: 30000000-0000-4000-8000-000000000008
+
+	/// Mean width of the calibrated 90% prediction interval (upper_90_mw minus lower_90_mw).
+	measure '90% Band Width MW' = AVERAGEX(fact_forecast_7d, fact_forecast_7d[upper_90_mw] - fact_forecast_7d[lower_90_mw])
+		formatString: #,0" MW"
+		displayFolder: Forecast
+		lineageTag: 30000000-0000-4000-8000-000000000009
+
+	/// Average hourly delta between the weather-aware ML forecast and the 168h seasonal naive baseline.
+	measure 'Forecast vs Baseline MW' = AVERAGEX(fact_forecast_7d, fact_forecast_7d[forecast_mw] - fact_forecast_7d[baseline_mw])
+		formatString: +#,0" MW";-#,0" MW";0" MW"
+		displayFolder: Forecast
+		lineageTag: 30000000-0000-4000-8000-000000000010
+
+	/// Percentage difference between the 7-day weather-aware forecast average and the 168h baseline.
+	measure 'Forecast vs Baseline %' = DIVIDE([Forecast Avg MW] - [Baseline Avg MW], [Baseline Avg MW])
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Forecast
+		lineageTag: 30000000-0000-4000-8000-000000000011
+
+	/// Count of hours where weather-adjusted residual |z-score| >= 2.5.
+	measure 'Anomaly Hours' =
+			CALCULATE(
+			    COUNTROWS(fact_hourly_load),
+			    fact_hourly_load[is_anomaly] = TRUE()
+			)
+		formatString: #,0
+		displayFolder: Anomalies
+		lineageTag: 30000000-0000-4000-8000-000000000012
+
+	/// Count of positive anomaly hours (actual demand significantly above weather-adjusted expectation).
+	measure 'Surge Hours' =
+			CALCULATE(
+			    COUNTROWS(fact_hourly_load),
+			    fact_hourly_load[is_anomaly] = TRUE(),
+			    fact_hourly_load[residual_mw] > 0
+			)
+		formatString: #,0
+		displayFolder: Anomalies
+		lineageTag: 30000000-0000-4000-8000-000000000013
+
+	/// Count of negative anomaly hours (actual demand significantly below weather-adjusted expectation).
+	measure 'Drop Hours' =
+			CALCULATE(
+			    COUNTROWS(fact_hourly_load),
+			    fact_hourly_load[is_anomaly] = TRUE(),
+			    fact_hourly_load[residual_mw] < 0
+			)
+		formatString: #,0
+		displayFolder: Anomalies
+		lineageTag: 30000000-0000-4000-8000-000000000014
+
+	/// Count of severe anomaly hours (|z-score| >= 3.5).
+	measure 'Severe Anomaly Hours' =
+			CALCULATE(
+			    COUNTROWS(fact_hourly_load),
+			    fact_hourly_load[is_anomaly] = TRUE(),
+			    fact_hourly_load[anomaly_severity] = "Severe"
+			)
+		formatString: #,0
+		displayFolder: Anomalies
+		lineageTag: 30000000-0000-4000-8000-000000000015
+
+	/// Largest single-hour positive demand surge above weather-adjusted expected load.
+	measure 'Max Positive Residual MW' = MAX(fact_hourly_load[residual_mw])
+		formatString: +#,0" MW";-#,0" MW";0" MW"
+		displayFolder: Anomalies
+		lineageTag: 30000000-0000-4000-8000-000000000016
+
+	/// Largest single-hour negative demand drop below weather-adjusted expected load.
+	measure 'Max Negative Residual MW' = MIN(fact_hourly_load[residual_mw])
+		formatString: +#,0" MW";-#,0" MW";0" MW"
+		displayFolder: Anomalies
+		lineageTag: 30000000-0000-4000-8000-000000000017
+
+	/// Percentage of observed hours flagged as weather-adjusted load anomalies.
+	measure 'Anomaly Rate %' = DIVIDE([Anomaly Hours], COUNTROWS(fact_hourly_load))
+		formatString: 0.00%
+		displayFolder: Anomalies
+		lineageTag: 30000000-0000-4000-8000-000000000018
+
+	/// Overall 12-month walk-forward MAPE for the Weather-Aware HistGradientBoosting model.
+	measure 'Model MAPE %' =
+			VAR _Val =
+			    CALCULATE(
+			        AVERAGE(fact_backtest_summary[mape]),
+			        fact_backtest_summary[model_name] = "HistGradientBoosting",
+			        fact_backtest_summary[eval_month] = "ALL",
+			        fact_backtest_summary[season] = "ALL",
+			        fact_backtest_summary[hour_group] = "ALL"
+			    )
+			RETURN
+			    DIVIDE(_Val, 100)
+		formatString: 0.00%
+		displayFolder: Model Accuracy
+		lineageTag: 30000000-0000-4000-8000-000000000019
+
+	/// Overall 12-month walk-forward MAPE for the 168-hour Seasonal Naive baseline.
+	measure 'Baseline MAPE %' =
+			VAR _Val =
+			    CALCULATE(
+			        AVERAGE(fact_backtest_summary[mape]),
+			        fact_backtest_summary[model_name] = "SeasonalNaive_168h",
+			        fact_backtest_summary[eval_month] = "ALL",
+			        fact_backtest_summary[season] = "ALL",
+			        fact_backtest_summary[hour_group] = "ALL"
+			    )
+			RETURN
+			    DIVIDE(_Val, 100)
+		formatString: 0.00%
+		displayFolder: Model Accuracy
+		lineageTag: 30000000-0000-4000-8000-000000000020
+
+	/// Overall 12-month walk-forward Weighted Absolute Percentage Error (WAPE) for HistGradientBoosting.
+	measure 'Model WAPE %' =
+			VAR _Val =
+			    CALCULATE(
+			        AVERAGE(fact_backtest_summary[wape]),
+			        fact_backtest_summary[model_name] = "HistGradientBoosting",
+			        fact_backtest_summary[eval_month] = "ALL",
+			        fact_backtest_summary[season] = "ALL",
+			        fact_backtest_summary[hour_group] = "ALL"
+			    )
+			RETURN
+			    DIVIDE(_Val, 100)
+		formatString: 0.00%
+		displayFolder: Model Accuracy
+		lineageTag: 30000000-0000-4000-8000-000000000021
+
+	/// Overall 12-month walk-forward Root Mean Squared Error (MW) for HistGradientBoosting.
+	measure 'Model RMSE MW' =
+			CALCULATE(
+			    AVERAGE(fact_backtest_summary[rmse_mw]),
+			    fact_backtest_summary[model_name] = "HistGradientBoosting",
+			    fact_backtest_summary[eval_month] = "ALL",
+			    fact_backtest_summary[season] = "ALL",
+			    fact_backtest_summary[hour_group] = "ALL"
+			)
+		formatString: #,0.0" MW"
+		displayFolder: Model Accuracy
+		lineageTag: 30000000-0000-4000-8000-000000000022
+
+	/// Relative MAPE reduction of HistGradientBoosting vs SeasonalNaive_168h (negative = lower error).
+	measure 'MAPE Improvement %' = DIVIDE([Model MAPE %] - [Baseline MAPE %], [Baseline MAPE %])
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Model Accuracy
+		lineageTag: 30000000-0000-4000-8000-000000000023
+
+	/// Relative On-Peak MAPE reduction of HistGradientBoosting vs SeasonalNaive_168h.
+	measure 'On-Peak MAPE Improvement %' =
+			VAR _ML =
+			    CALCULATE(
+			        AVERAGE(fact_backtest_summary[peak_mape]),
+			        fact_backtest_summary[model_name] = "HistGradientBoosting",
+			        fact_backtest_summary[eval_month] = "ALL",
+			        fact_backtest_summary[season] = "ALL",
+			        fact_backtest_summary[hour_group] = "ALL"
+			    )
+			VAR _BL =
+			    CALCULATE(
+			        AVERAGE(fact_backtest_summary[peak_mape]),
+			        fact_backtest_summary[model_name] = "SeasonalNaive_168h",
+			        fact_backtest_summary[eval_month] = "ALL",
+			        fact_backtest_summary[season] = "ALL",
+			        fact_backtest_summary[hour_group] = "ALL"
+			    )
+			RETURN
+			    DIVIDE(_ML - _BL, _BL)
+		formatString: +0.0%;-0.0%;0.0%
+		displayFolder: Model Accuracy
+		lineageTag: 30000000-0000-4000-8000-000000000024
+
+	/// Count of automated Bronze/Silver/Gold/Forecast/Anomaly quality gates with status PASS.
+	measure 'Pipeline Checks Passed' =
+			CALCULATE(
+			    COUNTROWS(fact_pipeline_checks),
+			    fact_pipeline_checks[status] = "PASS"
+			)
+		formatString: 0
+		displayFolder: Pipeline Health
+		lineageTag: 30000000-0000-4000-8000-000000000025
+
+	/// Total number of automated data-quality checks executed on the latest pipeline run.
+	measure 'Pipeline Total Checks' = COUNTROWS(fact_pipeline_checks)
+		formatString: 0
+		displayFolder: Pipeline Health
+		lineageTag: 30000000-0000-4000-8000-000000000026
+
+	/// Percentage of automated pipeline quality gates passing.
+	measure 'Pipeline Pass Rate %' = DIVIDE([Pipeline Checks Passed], [Pipeline Total Checks])
+		formatString: 0.0%
+		displayFolder: Pipeline Health
+		lineageTag: 30000000-0000-4000-8000-000000000027
+
+	/// Formatted status callout for the KPI strip (e.g., '9 / 9 PASS').
+	measure 'Pipeline Health Label' =
+			VAR _Passed = [Pipeline Checks Passed]
+			VAR _Total = [Pipeline Total Checks]
+			RETURN
+			    FORMAT(_Passed, "0") & " / " & FORMAT(_Total, "0") & IF(_Passed = _Total, " PASS", " CHECK")
+		formatString: @
+		displayFolder: Pipeline Health
+		lineageTag: 30000000-0000-4000-8000-000000000028
+
+	column _Placeholder
+		dataType: string
+		isHidden
+		lineageTag: 20000000-0000-4000-8000-000000000999
+		summarizeBy: none
+		sourceColumn: _Placeholder
+
+	partition _Measures = m
+		mode: import
+		source =
+			let
+			    Source = #table(type table [_Placeholder = text], {{""}})
+			in
+			    Source

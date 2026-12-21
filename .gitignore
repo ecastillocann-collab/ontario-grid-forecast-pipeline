@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.duckdb.wal
+data/bronze/*.csv
+data/bronze/*.json
+!data/bronze/manifest.json
+data/silver/*.parquet
+data/warehouse/*.duckdb
+*.egg-info/

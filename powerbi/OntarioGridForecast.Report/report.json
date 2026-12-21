@@ -1,0 +1,212 @@
+{
+  "config": "{\"version\": \"5.59\", \"themeCollection\": {\"baseTheme\": {\"name\": \"CY24SU10\", \"version\": \"5.59\", \"type\": 2}, \"customTheme\": {\"name\": \"OntarioGridArchitectural.json\", \"version\": \"5.59\", \"type\": 1}}, \"activeSectionIndex\": 0, \"settings\": {\"useStylableVisualContainerHeader\": true, \"defaultDrillFilterOtherVisuals\": true}}",
+  "layoutOptimization": 0,
+  "resourcePackages": [
+    {
+      "resourcePackage": {
+        "disabled": false,
+        "items": [
+          {
+            "name": "OntarioGridArchitectural.json",
+            "path": "OntarioGridArchitectural.json",
+            "type": 201
+          }
+        ],
+        "name": "RegisteredResources",
+        "type": 1
+      }
+    }
+  ],
+  "sections": [
+    {
+      "name": "Page1GridOverviewForecast",
+      "displayName": "Grid Operations & 7-Day Forecast",
+      "displayOption": 1,
+      "width": 1280,
+      "height": 720,
+      "ordinal": 0,
+      "visualContainers": [
+        {
+          "x": 24,
+          "y": 72,
+          "z": 1000,
+          "width": 296,
+          "height": 104,
+          "config": "{\"name\": \"kpi_latest_peak\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 24, \"y\": 72, \"z\": 1000, \"width\": 296, \"height\": 104}}], \"singleVisual\": {\"visualType\": \"card\", \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Latest 14-Day Peak MW'\"}}}}}]}}}"
+        },
+        {
+          "x": 336,
+          "y": 72,
+          "z": 1000,
+          "width": 296,
+          "height": 104,
+          "config": "{\"name\": \"kpi_forecast_peak\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 336, \"y\": 72, \"z\": 1000, \"width\": 296, \"height\": 104}}], \"singleVisual\": {\"visualType\": \"card\", \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'7-Day Forecast Peak MW'\"}}}}}]}}}"
+        },
+        {
+          "x": 648,
+          "y": 72,
+          "z": 1000,
+          "width": 296,
+          "height": 104,
+          "config": "{\"name\": \"kpi_model_mape\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 648, \"y\": 72, \"z\": 1000, \"width\": 296, \"height\": 104}}], \"singleVisual\": {\"visualType\": \"card\", \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Walk-Forward Model MAPE'\"}}}}}]}}}"
+        },
+        {
+          "x": 960,
+          "y": 72,
+          "z": 1000,
+          "width": 296,
+          "height": 104,
+          "config": "{\"name\": \"kpi_pipeline_health\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 960, \"y\": 72, \"z\": 1000, \"width\": 296, \"height\": 104}}], \"singleVisual\": {\"visualType\": \"card\", \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Pipeline DQ Health'\"}}}}}]}}}"
+        },
+        {
+          "x": 24,
+          "y": 192,
+          "z": 1000,
+          "width": 1232,
+          "height": 268,
+          "config": "{\"name\": \"chart_14d_7d_forecast\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 24, \"y\": 192, \"z\": 1000, \"width\": 1232, \"height\": 268}}], \"singleVisual\": {\"visualType\": \"lineChart\", \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'14-Day Actual Demand & 7-Day Weather-Aware Forecast (90% Band + 168h Baseline)'\"}}}}}]}}}"
+        },
+        {
+          "x": 24,
+          "y": 476,
+          "z": 1000,
+          "width": 608,
+          "height": 220,
+          "config": "{\"name\": \"chart_demand_vs_temp\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 24, \"y\": 476, \"z\": 1000, \"width\": 608, \"height\": 220}}], \"singleVisual\": {\"visualType\": \"scatterChart\", \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Demand vs Temperature Sensitivity Curve (Heating / Cooling)'\"}}}}}]}}}"
+        },
+        {
+          "x": 648,
+          "y": 476,
+          "z": 1000,
+          "width": 608,
+          "height": 220,
+          "config": "{\"name\": \"chart_tou_profile\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 648, \"y\": 476, \"z\": 1000, \"width\": 608, \"height\": 220}}], \"singleVisual\": {\"visualType\": \"clusteredColumnChart\", \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Hourly Load Profile by Ontario TOU Peak Period'\"}}}}}]}}}"
+        }
+      ]
+    },
+    {
+      "name": "Page2PeakAnomalyMonitor",
+      "displayName": "Peak Anomaly Monitor",
+      "displayOption": 1,
+      "width": 1280,
+      "height": 720,
+      "ordinal": 1,
+      "visualContainers": [
+        {
+          "x": 24,
+          "y": 72,
+          "z": 1000,
+          "width": 296,
+          "height": 104,
+          "config": "{\"name\": \"kpi_anomaly_hours\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 24, \"y\": 72, \"z\": 1000, \"width\": 296, \"height\": 104}}], \"singleVisual\": {\"visualType\": \"card\", \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Total Anomaly Hours (|z| >= 2.5)'\"}}}}}]}}}"
+        },
+        {
+          "x": 336,
+          "y": 72,
+          "z": 1000,
+          "width": 296,
+          "height": 104,
+          "config": "{\"name\": \"kpi_surge_hours\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 336, \"y\": 72, \"z\": 1000, \"width\": 296, \"height\": 104}}], \"singleVisual\": {\"visualType\": \"card\", \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Demand Surge Hours'\"}}}}}]}}}"
+        },
+        {
+          "x": 648,
+          "y": 72,
+          "z": 1000,
+          "width": 296,
+          "height": 104,
+          "config": "{\"name\": \"kpi_drop_hours\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 648, \"y\": 72, \"z\": 1000, \"width\": 296, \"height\": 104}}], \"singleVisual\": {\"visualType\": \"card\", \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Demand Drop Hours'\"}}}}}]}}}"
+        },
+        {
+          "x": 960,
+          "y": 72,
+          "z": 1000,
+          "width": 296,
+          "height": 104,
+          "config": "{\"name\": \"kpi_max_residual\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 960, \"y\": 72, \"z\": 1000, \"width\": 296, \"height\": 104}}], \"singleVisual\": {\"visualType\": \"card\", \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Extreme Weather-Adjusted Residual'\"}}}}}]}}}"
+        },
+        {
+          "x": 24,
+          "y": 192,
+          "z": 1000,
+          "width": 1232,
+          "height": 240,
+          "config": "{\"name\": \"chart_zscore_timeline\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 24, \"y\": 192, \"z\": 1000, \"width\": 1232, \"height\": 240}}], \"singleVisual\": {\"visualType\": \"scatterChart\", \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Weather-Adjusted Residual Z-Score Timeline (2022\\u20132026)'\"}}}}}]}}}"
+        },
+        {
+          "x": 24,
+          "y": 448,
+          "z": 1000,
+          "width": 1232,
+          "height": 248,
+          "config": "{\"name\": \"table_top_anomalies\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 24, \"y\": 448, \"z\": 1000, \"width\": 1232, \"height\": 248}}], \"singleVisual\": {\"visualType\": \"tableEx\", \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Ranked Peak Anomaly Events (Actual vs Expected MW, Residual, Z-Score & Driver)'\"}}}}}]}}}"
+        }
+      ]
+    },
+    {
+      "name": "Page3ModelAccuracyAudit",
+      "displayName": "Model Accuracy & Backtest Audit",
+      "displayOption": 1,
+      "width": 1280,
+      "height": 720,
+      "ordinal": 2,
+      "visualContainers": [
+        {
+          "x": 24,
+          "y": 72,
+          "z": 1000,
+          "width": 296,
+          "height": 104,
+          "config": "{\"name\": \"kpi_bt_ml_mape\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 24, \"y\": 72, \"z\": 1000, \"width\": 296, \"height\": 104}}], \"singleVisual\": {\"visualType\": \"card\", \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'HistGradientBoosting MAPE'\"}}}}}]}}}"
+        },
+        {
+          "x": 336,
+          "y": 72,
+          "z": 1000,
+          "width": 296,
+          "height": 104,
+          "config": "{\"name\": \"kpi_bt_bl_mape\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 336, \"y\": 72, \"z\": 1000, \"width\": 296, \"height\": 104}}], \"singleVisual\": {\"visualType\": \"card\", \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Seasonal Naive 168h MAPE'\"}}}}}]}}}"
+        },
+        {
+          "x": 648,
+          "y": 72,
+          "z": 1000,
+          "width": 296,
+          "height": 104,
+          "config": "{\"name\": \"kpi_bt_onpeak_imp\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 648, \"y\": 72, \"z\": 1000, \"width\": 296, \"height\": 104}}], \"singleVisual\": {\"visualType\": \"card\", \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'On-Peak MAPE Reduction'\"}}}}}]}}}"
+        },
+        {
+          "x": 960,
+          "y": 72,
+          "z": 1000,
+          "width": 296,
+          "height": 104,
+          "config": "{\"name\": \"kpi_bt_dq_gates\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 960, \"y\": 72, \"z\": 1000, \"width\": 296, \"height\": 104}}], \"singleVisual\": {\"visualType\": \"card\", \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Automated DQ Control Gates'\"}}}}}]}}}"
+        },
+        {
+          "x": 24,
+          "y": 192,
+          "z": 1000,
+          "width": 1232,
+          "height": 248,
+          "config": "{\"name\": \"chart_monthly_mape\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 24, \"y\": 192, \"z\": 1000, \"width\": 1232, \"height\": 248}}], \"singleVisual\": {\"visualType\": \"clusteredColumnChart\", \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'12-Month Walk-Forward Monthly MAPE: ML vs Seasonal Naive 168h'\"}}}}}]}}}"
+        },
+        {
+          "x": 24,
+          "y": 456,
+          "z": 1000,
+          "width": 608,
+          "height": 240,
+          "config": "{\"name\": \"chart_peak_season_mape\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 24, \"y\": 456, \"z\": 1000, \"width\": 608, \"height\": 240}}], \"singleVisual\": {\"visualType\": \"clusteredBarChart\", \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Accuracy Breakdown by TOU Peak Period & Season'\"}}}}}]}}}"
+        },
+        {
+          "x": 648,
+          "y": 456,
+          "z": 1000,
+          "width": 608,
+          "height": 240,
+          "config": "{\"name\": \"table_pipeline_checks\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 648, \"y\": 456, \"z\": 1000, \"width\": 608, \"height\": 240}}], \"singleVisual\": {\"visualType\": \"tableEx\", \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Pipeline Data-Quality & Control Scorecard (9/9 PASS + 24 Silver Rejects)'\"}}}}}]}}}"
+        }
+      ]
+    }
+  ]
+}

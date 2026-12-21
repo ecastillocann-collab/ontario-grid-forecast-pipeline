@@ -1,0 +1,99 @@
+eval_month,season,hour_group,model_name,mape,wape,rmse_mw,peak_mape,row_count
+ALL,ALL,ALL,HistGradientBoosting,3.5583,3.5827,753.05,3.8278,8473
+2026-01,Winter,All Hours,HistGradientBoosting,2.7495,2.7798,660.02,2.767,744
+2026-01,Winter,On-Peak,HistGradientBoosting,2.767,2.8068,726.9,2.767,186
+2026-01,Winter,Mid-Peak,HistGradientBoosting,2.6959,2.72,651.62,,186
+2026-01,Winter,Off-Peak,HistGradientBoosting,2.7675,2.7982,628.3,,372
+2026-02,Winter,All Hours,HistGradientBoosting,3.0674,3.0092,691.18,3.9065,672
+2026-02,Winter,On-Peak,HistGradientBoosting,3.9065,3.8232,872.37,3.9065,168
+2026-02,Winter,Mid-Peak,HistGradientBoosting,2.7462,2.6904,643.05,,168
+2026-02,Winter,Off-Peak,HistGradientBoosting,2.8084,2.7553,606.78,,336
+2026-03,Spring,All Hours,HistGradientBoosting,4.297,4.3513,873.69,5.0499,744
+2026-03,Spring,On-Peak,HistGradientBoosting,5.0499,5.1448,1065.25,5.0499,186
+2026-03,Spring,Mid-Peak,HistGradientBoosting,4.0535,4.0856,866.08,,186
+2026-03,Spring,Off-Peak,HistGradientBoosting,4.0422,4.0768,764.36,,372
+2026-04,Spring,All Hours,HistGradientBoosting,3.701,3.7049,698.47,4.3531,720
+2026-04,Spring,On-Peak,HistGradientBoosting,4.3531,4.3801,845.19,4.3531,180
+2026-04,Spring,Mid-Peak,HistGradientBoosting,3.3155,3.3332,683.29,,180
+2026-04,Spring,Off-Peak,HistGradientBoosting,3.5677,3.5485,620.56,,360
+2026-05,Spring,All Hours,HistGradientBoosting,2.828,2.8509,526.08,3.6082,744
+2026-05,Spring,On-Peak,HistGradientBoosting,3.6082,3.6353,686.51,3.6082,186
+2026-05,Spring,Mid-Peak,HistGradientBoosting,2.5571,2.5722,498.79,,186
+2026-05,Spring,Off-Peak,HistGradientBoosting,2.5734,2.5788,439.87,,372
+2026-06,Summer,All Hours,HistGradientBoosting,3.2788,3.3952,724.27,3.6088,720
+2026-06,Summer,On-Peak,HistGradientBoosting,3.6088,3.7076,830.25,3.6088,180
+2026-06,Summer,Mid-Peak,HistGradientBoosting,3.2335,3.3924,776.97,,180
+2026-06,Summer,Off-Peak,HistGradientBoosting,3.1365,3.213,634.53,,360
+2026-07,Summer,All Hours,HistGradientBoosting,4.447,4.512,1037.37,4.6049,744
+2026-07,Summer,On-Peak,HistGradientBoosting,4.6049,4.7261,1174.0,4.6049,186
+2026-07,Summer,Mid-Peak,HistGradientBoosting,4.2244,4.3351,1060.82,,186
+2026-07,Summer,Off-Peak,HistGradientBoosting,4.4794,4.4832,948.93,,372
+2026-08,Summer,All Hours,HistGradientBoosting,4.0655,4.0865,915.83,3.698,744
+2026-08,Summer,On-Peak,HistGradientBoosting,3.698,3.7416,904.27,3.698,186
+2026-08,Summer,Mid-Peak,HistGradientBoosting,4.0049,4.0646,954.92,,186
+2026-08,Summer,Off-Peak,HistGradientBoosting,4.2795,4.3062,901.5,,372
+2026-09,Fall,All Hours,HistGradientBoosting,4.1688,4.1271,780.01,3.7618,720
+2026-09,Fall,On-Peak,HistGradientBoosting,3.7618,3.7818,805.01,3.7618,180
+2026-09,Fall,Mid-Peak,HistGradientBoosting,3.884,3.8774,774.24,,180
+2026-09,Fall,Off-Peak,HistGradientBoosting,4.5146,4.4675,770.13,,360
+2026-10,Fall,All Hours,HistGradientBoosting,3.3388,3.3259,612.45,3.4032,744
+2026-10,Fall,On-Peak,HistGradientBoosting,3.4032,3.4448,691.83,3.4032,186
+2026-10,Fall,Mid-Peak,HistGradientBoosting,2.9533,2.9607,594.99,,186
+2026-10,Fall,Off-Peak,HistGradientBoosting,3.4993,3.4638,577.82,,372
+2026-11,Fall,All Hours,HistGradientBoosting,3.128,3.1253,626.76,3.4762,720
+2026-11,Fall,On-Peak,HistGradientBoosting,3.4762,3.475,708.18,3.4762,180
+2026-11,Fall,Mid-Peak,HistGradientBoosting,2.549,2.5566,530.45,,180
+2026-11,Fall,Off-Peak,HistGradientBoosting,3.2434,3.2489,627.87,,360
+2026-12,Winter,All Hours,HistGradientBoosting,3.5991,3.5716,713.12,3.6186,457
+2026-12,Winter,On-Peak,HistGradientBoosting,3.6186,3.6507,764.1,3.6186,114
+2026-12,Winter,Mid-Peak,HistGradientBoosting,2.56,2.5779,549.2,,114
+2026-12,Winter,Off-Peak,HistGradientBoosting,4.1067,4.0768,757.67,,229
+ALL,ALL,ALL,SeasonalNaive_168h,6.5679,6.6397,1495.86,7.7827,8473
+2026-01,Winter,All Hours,SeasonalNaive_168h,5.7288,5.6916,1265.04,5.4192,744
+2026-01,Winter,On-Peak,SeasonalNaive_168h,5.4192,5.4532,1304.99,5.4192,186
+2026-01,Winter,Mid-Peak,SeasonalNaive_168h,5.4935,5.4685,1264.34,,186
+2026-01,Winter,Off-Peak,SeasonalNaive_168h,6.0013,5.9454,1244.93,,372
+2026-02,Winter,All Hours,SeasonalNaive_168h,5.6032,5.4391,1293.54,6.929,672
+2026-02,Winter,On-Peak,SeasonalNaive_168h,6.929,6.6762,1515.31,6.929,168
+2026-02,Winter,Mid-Peak,SeasonalNaive_168h,5.0394,4.8808,1244.33,,168
+2026-02,Winter,Off-Peak,SeasonalNaive_168h,5.2221,5.0933,1193.42,,336
+2026-03,Spring,All Hours,SeasonalNaive_168h,6.8008,6.627,1427.97,6.8627,744
+2026-03,Spring,On-Peak,SeasonalNaive_168h,6.8627,6.6739,1453.96,6.8627,186
+2026-03,Spring,Mid-Peak,SeasonalNaive_168h,6.3296,6.2061,1390.14,,186
+2026-03,Spring,Off-Peak,SeasonalNaive_168h,7.0054,6.8327,1433.5,,372
+2026-04,Spring,All Hours,SeasonalNaive_168h,6.5939,6.4945,1264.8,7.8947,720
+2026-04,Spring,On-Peak,SeasonalNaive_168h,7.8947,7.7689,1481.05,7.8947,180
+2026-04,Spring,Mid-Peak,SeasonalNaive_168h,6.1012,5.9967,1253.59,,180
+2026-04,Spring,Off-Peak,SeasonalNaive_168h,6.1898,6.0883,1147.57,,360
+2026-05,Spring,All Hours,SeasonalNaive_168h,4.6914,4.8285,1013.17,6.5579,744
+2026-05,Spring,On-Peak,SeasonalNaive_168h,6.5579,6.7272,1328.83,6.5579,186
+2026-05,Spring,Mid-Peak,SeasonalNaive_168h,5.1718,5.2726,1117.51,,186
+2026-05,Spring,Off-Peak,SeasonalNaive_168h,3.518,3.5651,738.73,,372
+2026-06,Summer,All Hours,SeasonalNaive_168h,10.349,10.6988,2172.16,12.5691,720
+2026-06,Summer,On-Peak,SeasonalNaive_168h,12.5691,12.7631,2727.07,12.5691,180
+2026-06,Summer,Mid-Peak,SeasonalNaive_168h,10.8334,11.033,2275.75,,180
+2026-06,Summer,Off-Peak,SeasonalNaive_168h,8.9968,9.2959,1768.8,,360
+2026-07,Summer,All Hours,SeasonalNaive_168h,10.8016,10.8981,2541.07,11.6556,744
+2026-07,Summer,On-Peak,SeasonalNaive_168h,11.6556,11.6015,2993.39,11.6556,186
+2026-07,Summer,Mid-Peak,SeasonalNaive_168h,10.724,10.7507,2586.0,,186
+2026-07,Summer,Off-Peak,SeasonalNaive_168h,10.4134,10.5559,2256.14,,372
+2026-08,Summer,All Hours,SeasonalNaive_168h,7.6727,7.56,1658.02,8.5458,744
+2026-08,Summer,On-Peak,SeasonalNaive_168h,8.5458,8.2954,1979.24,8.5458,186
+2026-08,Summer,Mid-Peak,SeasonalNaive_168h,7.3904,7.2522,1682.19,,186
+2026-08,Summer,Off-Peak,SeasonalNaive_168h,7.3772,7.2915,1457.55,,372
+2026-09,Fall,All Hours,SeasonalNaive_168h,6.7794,6.7996,1388.7,9.4272,720
+2026-09,Fall,On-Peak,SeasonalNaive_168h,9.4272,9.2613,1917.82,9.4272,180
+2026-09,Fall,Mid-Peak,SeasonalNaive_168h,7.003,6.8901,1426.0,,180
+2026-09,Fall,Off-Peak,SeasonalNaive_168h,5.3437,5.3207,1000.62,,360
+2026-10,Fall,All Hours,SeasonalNaive_168h,3.9357,4.0045,872.59,6.3775,744
+2026-10,Fall,On-Peak,SeasonalNaive_168h,6.3775,6.3843,1280.65,6.3775,186
+2026-10,Fall,Mid-Peak,SeasonalNaive_168h,4.2371,4.2379,897.85,,186
+2026-10,Fall,Off-Peak,SeasonalNaive_168h,2.5641,2.588,547.48,,372
+2026-11,Fall,All Hours,SeasonalNaive_168h,5.1763,5.2053,1013.29,5.8429,720
+2026-11,Fall,On-Peak,SeasonalNaive_168h,5.8429,5.8921,1209.34,5.8429,180
+2026-11,Fall,Mid-Peak,SeasonalNaive_168h,4.6836,4.7163,959.15,,180
+2026-11,Fall,Off-Peak,SeasonalNaive_168h,5.0893,5.1013,928.58,,360
+2026-12,Winter,All Hours,SeasonalNaive_168h,3.4838,3.4709,769.88,3.8568,457
+2026-12,Winter,On-Peak,SeasonalNaive_168h,3.8568,3.9207,975.35,3.8568,114
+2026-12,Winter,Mid-Peak,SeasonalNaive_168h,2.8632,2.8722,689.94,,114
+2026-12,Winter,Off-Peak,SeasonalNaive_168h,3.607,3.555,687.25,,229
