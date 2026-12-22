@@ -90,6 +90,37 @@ flowchart LR
 
 Quarantined records are stored in DuckDB table `silver_rejects` and `data/silver/silver_rejects.parquet` (`24` missing-hour gaps captured on live run).
 
+## Operational Value: What the Accuracy Gain Means
+
+The backtest gains are model metrics. Here is what they mean for the decisions a grid or utility operations team makes from a day-ahead to week-ahead demand forecast. No dollar savings are claimed; the value is framed in forecast error and operational readiness.
+
+- **Tighter reserve and commitment planning.** Across 8,473 out-of-sample hours, RMSE fell from 1,495.86 MW to 753.05 MW (-49.7%). A typical forecast miss of roughly half the size leaves less uncertainty to cover with operating reserve or last-minute supply adjustments.
+- **Better forecasts in the hours that cost the most to get wrong.** During On-Peak hours (IESO hours 12–17), MAPE fell from 7.78% to 3.83% (-50.8%). On-peak errors drive decisions about committing peaking resources and scheduling imports or exports, so accuracy matters most in exactly this window.
+- **Stronger summer peak readiness.** Summer MAPE fell from 9.60% to 3.94% (-59.0%), the largest seasonal improvement. Summer peaks are driven by cooling load, which a prior-week baseline cannot anticipate when temperatures shift. The model's weather features use the forecast temperature directly.
+- **A forecast range, not just a point.** Each of the 168 forecast hours carries a calibrated 90% interval based on walk-forward residuals for that hour of day (average band width about 1,998 MW). Planners can size contingency against the upper band instead of the point forecast alone.
+- **A baseline on every row.** `fact_forecast_7d` stores the 168-hour Seasonal Naive value beside each forecast, so reviewers can see where the model departs from "same hour last week" (average delta -1,579 MW, -8.9%, over the published week).
+
+### Extreme-weather and outage review
+
+The anomaly monitor compares actual demand with a weather-adjusted expectation and flags hours where the residual z-score reaches ±2.5. It flagged 1,134 anomalous hours (2.60% of 43,536), including these real events:
+
+| Event | Hour (local) | Actual vs expected | Residual | z-score | Operational reading |
+|---|---|---|---:|---:|---|
+| May 2022 Ontario Derecho | 2022-05-21 15:00 | 14,287 MW vs 20,576.6 MW | -6,290 MW | -8.13 | Demand collapsed far below what the weather implied, consistent with storm-driven outages. Flags of this kind support post-event review of outage impact. |
+| January 2026 cold snap | 2026-01-25 12:00 | 20,849 MW vs 18,336.6 MW at -7.5 °C | +2,512 MW | +4.01 | Heating demand ran well above the weather-adjusted expectation, the pattern reserve planners watch during cold snaps. |
+| June 2026 heatwave | 2026-06-30 18:00 | 23,526 MW vs 20,841.5 MW at 29.8 °C | +2,684 MW | +3.82 | Cooling demand exceeded expectation during the evening peak, relevant to heatwave readiness. |
+
+Each flag carries a driver label (for example `Cold Snap Heating Spike` or `Heatwave Cooling Spike`), so an analyst can triage surges and drops by likely cause. The labels are rule-based hints, not confirmed causes. The Derecho hour, for instance, is labelled `Mild / Post-Storm Cooling Dip` by the rules even though the drop reflects outages.
+
+## Architecture Decisions & FinOps Trade-Offs
+
+The short version of the design choices. The full reasoning, with file and run references, is in [docs/architecture-decisions.md](docs/architecture-decisions.md).
+
+- **DuckDB + Parquet + GitHub Actions, not Spark or an always-on warehouse.** The dataset is 43,536 hourly rows refreshed once a day. On the two successful GitHub Actions runs, the pipeline step took 52–56 seconds and the full job, including dependency install and tests, took 86–91 seconds. An in-process engine on a runner that exists only during the job avoids cluster start-up and idle capacity. The repository is public, and GitHub does not bill standard-runner minutes for public repositories.
+- **When to migrate.** Revisit Spark, Fabric, or a served warehouse if granularity or volume outgrows one machine, many consumers need concurrent access, the organization standardizes on a governed platform, or the workload becomes streaming. The Bronze/Silver/Gold layout matches lakehouse medallion designs, so a migration would move layers rather than redesign them.
+- **HistGradientBoosting over a naive baseline, and over deep learning for now.** With 25 features that are all known 7 days ahead, the model reached 3.56% MAPE against 6.57% for Seasonal Naive. It trains quickly on a CPU runner, uses a fixed seed, and keeps an explicit, auditable feature set. No deep learning model was benchmarked here; one would need to beat 3.56% by enough to justify the added complexity. The model beat the baseline in 11 of 12 backtest months; in December 2026 it scored 3.60% against 3.48%.
+- **Guards against silent drift.** Bronze records a SHA-256 manifest of every source file. Silver quarantines invalid or missing hours in `silver_rejects` (24 missing-hour gaps on the verified run) instead of dropping them. Silver and Gold tables are rebuilt with `CREATE OR REPLACE`, so reruns do not duplicate rows. Gold publishes 9 quality checks, and the `pytest` step that follows in the daily workflow fails the run if any check fails.
+
 ## Local Run & Verification
 
 ```bash
