@@ -224,3 +224,230 @@
     VAR _Total = [Pipeline Total Checks]
     RETURN
         FORMAT(_Passed, "0") & " / " & FORMAT(_Total, "0") & IF(_Passed = _Total, " PASS", " CHECK")
+
+// -----------------------------------------------------------------------------
+// Display Folder: Report Support (card subtitles, chart axes and table ranking)
+// -----------------------------------------------------------------------------
+
+// Highest actual hourly demand in the 14 days ending at the last actual hour.
+[Latest 14-Day Peak MW] :=
+    VAR _Last = CALCULATE(MAX(fact_hourly_load[timestamp_local]), ALL(fact_hourly_load))
+    RETURN
+        CALCULATE([Peak Demand MW], fact_hourly_load[timestamp_local] > _Last - 14)
+
+// Card subtitle: hour of the latest 14-day peak, and the all-time peak.
+[Latest 14-Day Peak Callout] :=
+    VAR _Last = CALCULATE(MAX(fact_hourly_load[timestamp_local]), ALL(fact_hourly_load))
+    VAR _Peak = [Latest 14-Day Peak MW]
+    VAR _PeakTs =
+        CALCULATE(
+            MAX(fact_hourly_load[timestamp_local]),
+            fact_hourly_load[timestamp_local] > _Last - 14,
+            fact_hourly_load[ontario_demand_mw] = _Peak
+        )
+    VAR _AllTime = CALCULATE([Peak Demand MW], ALL(fact_hourly_load))
+    RETURN
+        FORMAT(_PeakTs, "mmm d, hh:nn") & " · all-time peak " & FORMAT(_AllTime, "#,0") & " MW"
+
+// Actual demand on the shared report_timeline axis (last 14 days of actuals).
+[Timeline Actual MW] :=
+    CALCULATE(
+        AVERAGE(fact_hourly_load[ontario_demand_mw]),
+        TREATAS(VALUES(report_timeline[timestamp_local]), fact_hourly_load[timestamp_local])
+    )
+
+// 7-day forecast on the shared report_timeline axis.
+[Timeline Forecast MW] :=
+    CALCULATE(
+        AVERAGE(fact_forecast_7d[forecast_mw]),
+        TREATAS(VALUES(report_timeline[timestamp_local]), fact_forecast_7d[timestamp_local])
+    )
+
+// 168-hour seasonal naive baseline on the shared report_timeline axis.
+[Timeline Baseline MW] :=
+    CALCULATE(
+        AVERAGE(fact_forecast_7d[baseline_mw]),
+        TREATAS(VALUES(report_timeline[timestamp_local]), fact_forecast_7d[timestamp_local])
+    )
+
+// Lower bound of the 90% prediction interval on the shared report_timeline axis.
+[Timeline Lower 90% MW] :=
+    CALCULATE(
+        AVERAGE(fact_forecast_7d[lower_90_mw]),
+        TREATAS(VALUES(report_timeline[timestamp_local]), fact_forecast_7d[timestamp_local])
+    )
+
+// Upper bound of the 90% prediction interval on the shared report_timeline axis.
+[Timeline Upper 90% MW] :=
+    CALCULATE(
+        AVERAGE(fact_forecast_7d[upper_90_mw]),
+        TREATAS(VALUES(report_timeline[timestamp_local]), fact_forecast_7d[timestamp_local])
+    )
+
+// Card subtitle: average forecast delta vs the 168h baseline, and mean 90% band width.
+[Forecast Callout] :=
+    FORMAT([Forecast vs Baseline MW], "+#,0;-#,0;0") & " MW (" & FORMAT([Forecast vs Baseline %], "+0.0%;-0.0%;0.0%")
+        & ") vs baseline · 90% band " & FORMAT([90% Band Width MW], "#,0") & " MW"
+
+// Card subtitle: baseline MAPE and relative improvement of the headline run.
+[Model MAPE Callout] :=
+    "Baseline " & FORMAT([Baseline MAPE %], "0.00%") & " (" & FORMAT([MAPE Improvement %], "+0.0%;-0.0%;0.0%")
+        & ") · forecast weather, 7-day origin"
+
+// Card subtitle: WAPE and RMSE of the headline run.
+[Model Error Callout] :=
+    "WAPE " & FORMAT([Model WAPE %], "0.00%") & " · RMSE " & FORMAT([Model RMSE MW], "#,0")
+        & " MW · forecast weather, 7-day origin"
+
+// Card subtitle: WAPE and RMSE of the 168-hour seasonal naive baseline.
+[Baseline Error Callout] :=
+    VAR _Wape =
+        CALCULATE(
+            AVERAGE(fact_backtest_summary[wape]),
+            fact_backtest_summary[model_name] = "SeasonalNaive_168h",
+            fact_backtest_summary[eval_month] = "ALL",
+            fact_backtest_summary[season] = "ALL",
+            fact_backtest_summary[hour_group] = "ALL"
+        )
+    VAR _Rmse =
+        CALCULATE(
+            AVERAGE(fact_backtest_summary[rmse_mw]),
+            fact_backtest_summary[model_name] = "SeasonalNaive_168h",
+            fact_backtest_summary[eval_month] = "ALL",
+            fact_backtest_summary[season] = "ALL",
+            fact_backtest_summary[hour_group] = "ALL"
+        )
+    RETURN
+        "WAPE " & FORMAT(DIVIDE(_Wape, 100), "0.00%") & " · RMSE " & FORMAT(_Rmse, "#,0") & " MW · same hour, prior week"
+
+// Card subtitle: On-Peak MAPE of the headline run vs the baseline.
+[On-Peak MAPE Callout] :=
+    VAR _ML =
+        CALCULATE(
+            AVERAGE(fact_backtest_summary[peak_mape]),
+            fact_backtest_summary[model_name] = "HistGradientBoosting_ForecastWeather_7dOrigin",
+            fact_backtest_summary[eval_month] = "ALL",
+            fact_backtest_summary[season] = "ALL",
+            fact_backtest_summary[hour_group] = "ALL"
+        )
+    VAR _BL =
+        CALCULATE(
+            AVERAGE(fact_backtest_summary[peak_mape]),
+            fact_backtest_summary[model_name] = "SeasonalNaive_168h",
+            fact_backtest_summary[eval_month] = "ALL",
+            fact_backtest_summary[season] = "ALL",
+            fact_backtest_summary[hour_group] = "ALL"
+        )
+    RETURN
+        "On-Peak MAPE " & FORMAT(DIVIDE(_ML, 100), "0.00%") & " vs baseline " & FORMAT(DIVIDE(_BL, 100), "0.00%")
+
+// Card subtitle: Gold hourly rows and missing-hour gaps quarantined in Silver.
+[Pipeline Callout] :=
+    VAR _Rejects =
+        CALCULATE(
+            SUM(fact_pipeline_checks[metric_value]),
+            fact_pipeline_checks[check_name] = "quarantine_reject_count"
+        )
+    RETURN
+        FORMAT(COUNTROWS(fact_hourly_load), "#,0") & " Gold hourly rows · " & FORMAT(_Rejects, "#,0") & " Silver gaps quarantined"
+
+// Header status chip: data-quality result, last actual date and last forecast date.
+[Report Status Label] :=
+    "● " & [Pipeline Health Label] & " · actuals to " & FORMAT(MAX(fact_hourly_load[timestamp_local]), "yyyy-mm-dd")
+        & " · forecast to " & FORMAT(MAX(fact_forecast_7d[timestamp_local]), "yyyy-mm-dd")
+
+// Card subtitle: severe and moderate anomaly hours, and the anomaly rate.
+[Anomaly Callout] :=
+    FORMAT([Severe Anomaly Hours], "#,0") & " severe · " & FORMAT([Anomaly Hours] - [Severe Anomaly Hours], "#,0")
+        & " moderate · " & FORMAT([Anomaly Rate %], "0.00%") & " of hours"
+
+// Card subtitle: surge share of anomaly hours and the largest anomalous surge.
+[Surge Callout] :=
+    VAR _Max = CALCULATE([Max Positive Residual MW], fact_hourly_load[is_anomaly] = TRUE())
+    RETURN
+        FORMAT(DIVIDE([Surge Hours], [Anomaly Hours]), "0.0%") & " of flags · max surge " & FORMAT(_Max, "+#,0;-#,0;0") & " MW"
+
+// Card subtitle: drop share of anomaly hours and the largest anomalous drop.
+[Drop Callout] :=
+    VAR _Min = CALCULATE([Max Negative Residual MW], fact_hourly_load[is_anomaly] = TRUE())
+    RETURN
+        FORMAT(DIVIDE([Drop Hours], [Anomaly Hours]), "0.0%") & " of flags · max drop " & FORMAT(_Min, "+#,0;-#,0;0") & " MW"
+
+// Absolute z-score of the most extreme anomaly hour on each date; blank for every other hour. Ranks one row per date.
+[Event Peak Abs Z] :=
+    VAR _AbsZ =
+        MAXX(
+            FILTER(fact_hourly_load, fact_hourly_load[is_anomaly] = TRUE()),
+            ABS(fact_hourly_load[residual_zscore])
+        )
+    VAR _DayMax =
+        CALCULATE(
+            MAXX(
+                FILTER(fact_hourly_load, fact_hourly_load[is_anomaly] = TRUE()),
+                ABS(fact_hourly_load[residual_zscore])
+            ),
+            ALL(fact_hourly_load),
+            VALUES(fact_hourly_load[date_key])
+        )
+    RETURN
+        IF(NOT ISBLANK(_AbsZ) && _AbsZ = _DayMax, _AbsZ)
+
+// Row-weighted headline-run MAPE by evaluation month or season, all hours. Archived forecast weather (realistic), 7-day rolling origin.
+[Monthly Model MAPE %] :=
+    VAR _Val =
+        CALCULATE(
+            DIVIDE(
+                SUMX(fact_backtest_summary, fact_backtest_summary[mape] * fact_backtest_summary[row_count]),
+                SUM(fact_backtest_summary[row_count])
+            ),
+            fact_backtest_summary[model_name] = "HistGradientBoosting_ForecastWeather_7dOrigin",
+            KEEPFILTERS(fact_backtest_summary[eval_month] <> "ALL"),
+            KEEPFILTERS(fact_backtest_summary[hour_group] = "All Hours")
+        )
+    RETURN
+        DIVIDE(_Val, 100)
+
+// Row-weighted seasonal naive MAPE by evaluation month or season, all hours.
+[Monthly Baseline MAPE %] :=
+    VAR _Val =
+        CALCULATE(
+            DIVIDE(
+                SUMX(fact_backtest_summary, fact_backtest_summary[mape] * fact_backtest_summary[row_count]),
+                SUM(fact_backtest_summary[row_count])
+            ),
+            fact_backtest_summary[model_name] = "SeasonalNaive_168h",
+            KEEPFILTERS(fact_backtest_summary[eval_month] <> "ALL"),
+            KEEPFILTERS(fact_backtest_summary[hour_group] = "All Hours")
+        )
+    RETURN
+        DIVIDE(_Val, 100)
+
+// Row-weighted headline-run MAPE by TOU peak period. Archived forecast weather (realistic), 7-day rolling origin.
+[Peak Period Model MAPE %] :=
+    VAR _Val =
+        CALCULATE(
+            DIVIDE(
+                SUMX(fact_backtest_summary, fact_backtest_summary[mape] * fact_backtest_summary[row_count]),
+                SUM(fact_backtest_summary[row_count])
+            ),
+            fact_backtest_summary[model_name] = "HistGradientBoosting_ForecastWeather_7dOrigin",
+            KEEPFILTERS(fact_backtest_summary[eval_month] <> "ALL"),
+            KEEPFILTERS(fact_backtest_summary[hour_group] IN {"On-Peak", "Mid-Peak", "Off-Peak"})
+        )
+    RETURN
+        DIVIDE(_Val, 100)
+
+// Row-weighted seasonal naive MAPE by TOU peak period.
+[Peak Period Baseline MAPE %] :=
+    VAR _Val =
+        CALCULATE(
+            DIVIDE(
+                SUMX(fact_backtest_summary, fact_backtest_summary[mape] * fact_backtest_summary[row_count]),
+                SUM(fact_backtest_summary[row_count])
+            ),
+            fact_backtest_summary[model_name] = "SeasonalNaive_168h",
+            KEEPFILTERS(fact_backtest_summary[eval_month] <> "ALL"),
+            KEEPFILTERS(fact_backtest_summary[hour_group] IN {"On-Peak", "Mid-Peak", "Off-Peak"})
+        )
+    RETURN
+        DIVIDE(_Val, 100)

@@ -15,4 +15,5 @@ ref table fact_hourly_load
 ref table fact_forecast_7d
 ref table fact_backtest_summary
 ref table fact_pipeline_checks
+ref table report_timeline
 ref table _Measures

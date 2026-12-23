@@ -271,6 +271,284 @@ table _Measures
 		displayFolder: Pipeline Health
 		lineageTag: 30000000-0000-4000-8000-000000000028
 
+	/// Highest actual hourly demand in the 14 days ending at the last actual hour.
+	measure 'Latest 14-Day Peak MW' =
+			VAR _Last = CALCULATE(MAX(fact_hourly_load[timestamp_local]), ALL(fact_hourly_load))
+			RETURN
+			    CALCULATE([Peak Demand MW], fact_hourly_load[timestamp_local] > _Last - 14)
+		formatString: #,0" MW"
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000029
+
+	/// Card subtitle: hour of the latest 14-day peak, and the all-time peak.
+	measure 'Latest 14-Day Peak Callout' =
+			VAR _Last = CALCULATE(MAX(fact_hourly_load[timestamp_local]), ALL(fact_hourly_load))
+			VAR _Peak = [Latest 14-Day Peak MW]
+			VAR _PeakTs =
+			    CALCULATE(
+			        MAX(fact_hourly_load[timestamp_local]),
+			        fact_hourly_load[timestamp_local] > _Last - 14,
+			        fact_hourly_load[ontario_demand_mw] = _Peak
+			    )
+			VAR _AllTime = CALCULATE([Peak Demand MW], ALL(fact_hourly_load))
+			RETURN
+			    FORMAT(_PeakTs, "mmm d, hh:nn") & " · all-time peak " & FORMAT(_AllTime, "#,0") & " MW"
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000030
+
+	/// Actual demand on the shared report_timeline axis (last 14 days of actuals).
+	measure 'Timeline Actual MW' =
+			CALCULATE(
+			    AVERAGE(fact_hourly_load[ontario_demand_mw]),
+			    TREATAS(VALUES(report_timeline[timestamp_local]), fact_hourly_load[timestamp_local])
+			)
+		formatString: #,0" MW"
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000031
+
+	/// 7-day forecast on the shared report_timeline axis.
+	measure 'Timeline Forecast MW' =
+			CALCULATE(
+			    AVERAGE(fact_forecast_7d[forecast_mw]),
+			    TREATAS(VALUES(report_timeline[timestamp_local]), fact_forecast_7d[timestamp_local])
+			)
+		formatString: #,0" MW"
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000032
+
+	/// 168-hour seasonal naive baseline on the shared report_timeline axis.
+	measure 'Timeline Baseline MW' =
+			CALCULATE(
+			    AVERAGE(fact_forecast_7d[baseline_mw]),
+			    TREATAS(VALUES(report_timeline[timestamp_local]), fact_forecast_7d[timestamp_local])
+			)
+		formatString: #,0" MW"
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000033
+
+	/// Lower bound of the 90% prediction interval on the shared report_timeline axis.
+	measure 'Timeline Lower 90% MW' =
+			CALCULATE(
+			    AVERAGE(fact_forecast_7d[lower_90_mw]),
+			    TREATAS(VALUES(report_timeline[timestamp_local]), fact_forecast_7d[timestamp_local])
+			)
+		formatString: #,0" MW"
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000034
+
+	/// Upper bound of the 90% prediction interval on the shared report_timeline axis.
+	measure 'Timeline Upper 90% MW' =
+			CALCULATE(
+			    AVERAGE(fact_forecast_7d[upper_90_mw]),
+			    TREATAS(VALUES(report_timeline[timestamp_local]), fact_forecast_7d[timestamp_local])
+			)
+		formatString: #,0" MW"
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000035
+
+	/// Card subtitle: average forecast delta vs the 168h baseline, and mean 90% band width.
+	measure 'Forecast Callout' =
+			FORMAT([Forecast vs Baseline MW], "+#,0;-#,0;0") & " MW (" & FORMAT([Forecast vs Baseline %], "+0.0%;-0.0%;0.0%")
+			    & ") vs baseline · 90% band " & FORMAT([90% Band Width MW], "#,0") & " MW"
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000036
+
+	/// Card subtitle: baseline MAPE and relative improvement of the headline run.
+	measure 'Model MAPE Callout' =
+			"Baseline " & FORMAT([Baseline MAPE %], "0.00%") & " (" & FORMAT([MAPE Improvement %], "+0.0%;-0.0%;0.0%")
+			    & ") · forecast weather, 7-day origin"
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000037
+
+	/// Card subtitle: WAPE and RMSE of the headline run.
+	measure 'Model Error Callout' =
+			"WAPE " & FORMAT([Model WAPE %], "0.00%") & " · RMSE " & FORMAT([Model RMSE MW], "#,0")
+			    & " MW · forecast weather, 7-day origin"
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000038
+
+	/// Card subtitle: WAPE and RMSE of the 168-hour seasonal naive baseline.
+	measure 'Baseline Error Callout' =
+			VAR _Wape =
+			    CALCULATE(
+			        AVERAGE(fact_backtest_summary[wape]),
+			        fact_backtest_summary[model_name] = "SeasonalNaive_168h",
+			        fact_backtest_summary[eval_month] = "ALL",
+			        fact_backtest_summary[season] = "ALL",
+			        fact_backtest_summary[hour_group] = "ALL"
+			    )
+			VAR _Rmse =
+			    CALCULATE(
+			        AVERAGE(fact_backtest_summary[rmse_mw]),
+			        fact_backtest_summary[model_name] = "SeasonalNaive_168h",
+			        fact_backtest_summary[eval_month] = "ALL",
+			        fact_backtest_summary[season] = "ALL",
+			        fact_backtest_summary[hour_group] = "ALL"
+			    )
+			RETURN
+			    "WAPE " & FORMAT(DIVIDE(_Wape, 100), "0.00%") & " · RMSE " & FORMAT(_Rmse, "#,0") & " MW · same hour, prior week"
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000039
+
+	/// Card subtitle: On-Peak MAPE of the headline run vs the baseline.
+	measure 'On-Peak MAPE Callout' =
+			VAR _ML =
+			    CALCULATE(
+			        AVERAGE(fact_backtest_summary[peak_mape]),
+			        fact_backtest_summary[model_name] = "HistGradientBoosting_ForecastWeather_7dOrigin",
+			        fact_backtest_summary[eval_month] = "ALL",
+			        fact_backtest_summary[season] = "ALL",
+			        fact_backtest_summary[hour_group] = "ALL"
+			    )
+			VAR _BL =
+			    CALCULATE(
+			        AVERAGE(fact_backtest_summary[peak_mape]),
+			        fact_backtest_summary[model_name] = "SeasonalNaive_168h",
+			        fact_backtest_summary[eval_month] = "ALL",
+			        fact_backtest_summary[season] = "ALL",
+			        fact_backtest_summary[hour_group] = "ALL"
+			    )
+			RETURN
+			    "On-Peak MAPE " & FORMAT(DIVIDE(_ML, 100), "0.00%") & " vs baseline " & FORMAT(DIVIDE(_BL, 100), "0.00%")
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000040
+
+	/// Card subtitle: Gold hourly rows and missing-hour gaps quarantined in Silver.
+	measure 'Pipeline Callout' =
+			VAR _Rejects =
+			    CALCULATE(
+			        SUM(fact_pipeline_checks[metric_value]),
+			        fact_pipeline_checks[check_name] = "quarantine_reject_count"
+			    )
+			RETURN
+			    FORMAT(COUNTROWS(fact_hourly_load), "#,0") & " Gold hourly rows · " & FORMAT(_Rejects, "#,0") & " Silver gaps quarantined"
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000041
+
+	/// Header status chip: data-quality result, last actual date and last forecast date.
+	measure 'Report Status Label' =
+			"● " & [Pipeline Health Label] & " · actuals to " & FORMAT(MAX(fact_hourly_load[timestamp_local]), "yyyy-mm-dd")
+			    & " · forecast to " & FORMAT(MAX(fact_forecast_7d[timestamp_local]), "yyyy-mm-dd")
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000042
+
+	/// Card subtitle: severe and moderate anomaly hours, and the anomaly rate.
+	measure 'Anomaly Callout' =
+			FORMAT([Severe Anomaly Hours], "#,0") & " severe · " & FORMAT([Anomaly Hours] - [Severe Anomaly Hours], "#,0")
+			    & " moderate · " & FORMAT([Anomaly Rate %], "0.00%") & " of hours"
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000043
+
+	/// Card subtitle: surge share of anomaly hours and the largest anomalous surge.
+	measure 'Surge Callout' =
+			VAR _Max = CALCULATE([Max Positive Residual MW], fact_hourly_load[is_anomaly] = TRUE())
+			RETURN
+			    FORMAT(DIVIDE([Surge Hours], [Anomaly Hours]), "0.0%") & " of flags · max surge " & FORMAT(_Max, "+#,0;-#,0;0") & " MW"
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000044
+
+	/// Card subtitle: drop share of anomaly hours and the largest anomalous drop.
+	measure 'Drop Callout' =
+			VAR _Min = CALCULATE([Max Negative Residual MW], fact_hourly_load[is_anomaly] = TRUE())
+			RETURN
+			    FORMAT(DIVIDE([Drop Hours], [Anomaly Hours]), "0.0%") & " of flags · max drop " & FORMAT(_Min, "+#,0;-#,0;0") & " MW"
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000045
+
+	/// Absolute z-score of the most extreme anomaly hour on each date; blank for every other hour. Ranks one row per date.
+	measure 'Event Peak Abs Z' =
+			VAR _AbsZ =
+			    MAXX(
+			        FILTER(fact_hourly_load, fact_hourly_load[is_anomaly] = TRUE()),
+			        ABS(fact_hourly_load[residual_zscore])
+			    )
+			VAR _DayMax =
+			    CALCULATE(
+			        MAXX(
+			            FILTER(fact_hourly_load, fact_hourly_load[is_anomaly] = TRUE()),
+			            ABS(fact_hourly_load[residual_zscore])
+			        ),
+			        ALL(fact_hourly_load),
+			        VALUES(fact_hourly_load[date_key])
+			    )
+			RETURN
+			    IF(NOT ISBLANK(_AbsZ) && _AbsZ = _DayMax, _AbsZ)
+		formatString: 0.00
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000046
+
+	/// Row-weighted headline-run MAPE by evaluation month or season, all hours. Archived forecast weather (realistic), 7-day rolling origin.
+	measure 'Monthly Model MAPE %' =
+			VAR _Val =
+			    CALCULATE(
+			        DIVIDE(
+			            SUMX(fact_backtest_summary, fact_backtest_summary[mape] * fact_backtest_summary[row_count]),
+			            SUM(fact_backtest_summary[row_count])
+			        ),
+			        fact_backtest_summary[model_name] = "HistGradientBoosting_ForecastWeather_7dOrigin",
+			        KEEPFILTERS(fact_backtest_summary[eval_month] <> "ALL"),
+			        KEEPFILTERS(fact_backtest_summary[hour_group] = "All Hours")
+			    )
+			RETURN
+			    DIVIDE(_Val, 100)
+		formatString: 0.00%
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000047
+
+	/// Row-weighted seasonal naive MAPE by evaluation month or season, all hours.
+	measure 'Monthly Baseline MAPE %' =
+			VAR _Val =
+			    CALCULATE(
+			        DIVIDE(
+			            SUMX(fact_backtest_summary, fact_backtest_summary[mape] * fact_backtest_summary[row_count]),
+			            SUM(fact_backtest_summary[row_count])
+			        ),
+			        fact_backtest_summary[model_name] = "SeasonalNaive_168h",
+			        KEEPFILTERS(fact_backtest_summary[eval_month] <> "ALL"),
+			        KEEPFILTERS(fact_backtest_summary[hour_group] = "All Hours")
+			    )
+			RETURN
+			    DIVIDE(_Val, 100)
+		formatString: 0.00%
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000048
+
+	/// Row-weighted headline-run MAPE by TOU peak period. Archived forecast weather (realistic), 7-day rolling origin.
+	measure 'Peak Period Model MAPE %' =
+			VAR _Val =
+			    CALCULATE(
+			        DIVIDE(
+			            SUMX(fact_backtest_summary, fact_backtest_summary[mape] * fact_backtest_summary[row_count]),
+			            SUM(fact_backtest_summary[row_count])
+			        ),
+			        fact_backtest_summary[model_name] = "HistGradientBoosting_ForecastWeather_7dOrigin",
+			        KEEPFILTERS(fact_backtest_summary[eval_month] <> "ALL"),
+			        KEEPFILTERS(fact_backtest_summary[hour_group] IN {"On-Peak", "Mid-Peak", "Off-Peak"})
+			    )
+			RETURN
+			    DIVIDE(_Val, 100)
+		formatString: 0.00%
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000049
+
+	/// Row-weighted seasonal naive MAPE by TOU peak period.
+	measure 'Peak Period Baseline MAPE %' =
+			VAR _Val =
+			    CALCULATE(
+			        DIVIDE(
+			            SUMX(fact_backtest_summary, fact_backtest_summary[mape] * fact_backtest_summary[row_count]),
+			            SUM(fact_backtest_summary[row_count])
+			        ),
+			        fact_backtest_summary[model_name] = "SeasonalNaive_168h",
+			        KEEPFILTERS(fact_backtest_summary[eval_month] <> "ALL"),
+			        KEEPFILTERS(fact_backtest_summary[hour_group] IN {"On-Peak", "Mid-Peak", "Off-Peak"})
+			    )
+			RETURN
+			    DIVIDE(_Val, 100)
+		formatString: 0.00%
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000050
+
 	column _Placeholder
 		dataType: string
 		isHidden

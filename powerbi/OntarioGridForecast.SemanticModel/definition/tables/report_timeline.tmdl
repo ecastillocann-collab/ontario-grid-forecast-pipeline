@@ -1,0 +1,25 @@
+/// Shared hourly axis for the forecast chart: last 14 days of actuals plus the 7-day forecast horizon.
+table report_timeline
+	lineageTag: 20000000-0000-4000-8000-000000000007
+
+	column timestamp_local
+		dataType: dateTime
+		isNameInferred
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: 20000000-0000-4000-8000-000000000701
+		summarizeBy: none
+		sourceColumn: [timestamp_local]
+
+	partition report_timeline = calculated
+		mode: import
+		source =
+			VAR _Last = MAX(fact_hourly_load[timestamp_local])
+			VAR _Actuals =
+			    SELECTCOLUMNS(
+			        FILTER(fact_hourly_load, fact_hourly_load[timestamp_local] > _Last - 14),
+			        "timestamp_local", fact_hourly_load[timestamp_local]
+			    )
+			VAR _Forecast =
+			    SELECTCOLUMNS(fact_forecast_7d, "timestamp_local", fact_forecast_7d[timestamp_local])
+			RETURN
+			    DISTINCT(UNION(_Actuals, _Forecast))

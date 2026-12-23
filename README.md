@@ -4,7 +4,9 @@ Production-grade Python + DuckDB analytics engineering pipeline and Power BI (`P
 
 ## Power BI Report Previews
 
-Built as a standards-compliant Power BI Project (`powerbi/OntarioGridForecast.pbip`) with TMDL semantic model definitions, a custom light architectural theme (`OntarioGridArchitectural.json`), and 28 explicit DAX measures across 5 display folders. All three preview pages below are rendered directly from the verified Gold CSVs (`1920x1080`).
+Built as a standards-compliant Power BI Project (`powerbi/OntarioGridForecast.pbip`) with TMDL semantic model definitions, a custom light architectural theme (`OntarioGridArchitectural.json`), and 50 explicit DAX measures: 28 analytical measures across 5 display folders, plus 22 in `Report Support` for card subtitles, chart axes and table ranking.
+
+These images are **rendered from Gold data via `render_previews.py` (not Power BI screenshots)**. The PBIP report pages in `powerbi/OntarioGridForecast.Report/definition` contain the real Power BI visuals bound to the semantic model; their layout and some figures can differ from the previews.
 
 ### 1. Grid Operations & 7-Day Forecast
 14-day hourly actual demand transitioning into the 7-day weather-aware `HistGradientBoosting` forecast with a calibrated 90% prediction interval, 168-hour Seasonal Naive baseline comparison (`-1,579 MW` / `-8.9%` avg delta), U-shaped temperature sensitivity curve, and Ontario TOU 24-hour load profile. The interval averages about 2,816 MW wide.
@@ -41,12 +43,15 @@ flowchart LR
   - `dim_date[date_key]` → `fact_hourly_load[date_key]` and `fact_forecast_7d[date_key]`
   - `dim_hour[hour_num]` → `fact_hourly_load[hour_num]` and `fact_forecast_7d[hour_num]`
   - Disconnected `fact_backtest_summary` and `fact_pipeline_checks` tables for model audit and DQ scorecard visuals.
+  - Disconnected calculated table `report_timeline`: the shared hourly axis for the 14-day actuals and 7-day forecast chart.
 - **Zero implicit aggregations**: all numeric fact columns use `summarizeBy: none`; every KPI is defined explicitly in `_Measures.tmdl` (exported for review in `powerbi/Measures.dax`):
   - **Demand**: `Peak Demand MW`, `Avg Hourly Demand MW`, `Total Energy GWh`, `YoY Demand Delta %`, `On-Peak Share %`
   - **Forecast**: `7-Day Forecast Peak MW`, `Forecast Avg MW`, `Baseline Avg MW`, `90% Band Width MW`, `Forecast vs Baseline MW`, `Forecast vs Baseline %`
   - **Anomalies**: `Anomaly Hours`, `Surge Hours`, `Drop Hours`, `Severe Anomaly Hours`, `Max Positive Residual MW`, `Max Negative Residual MW`, `Anomaly Rate %`
   - **Model Accuracy**: `Model MAPE %`, `Baseline MAPE %`, `Model WAPE %`, `Model RMSE MW`, `MAPE Improvement %`, `On-Peak MAPE Improvement %`
   - **Pipeline Health**: `Pipeline Checks Passed`, `Pipeline Total Checks`, `Pipeline Pass Rate %`, `Pipeline Health Label`
+  - **Report Support**: 22 helper measures used only by the report pages
+- **PBIR Enhanced Report Format**: three pages in `OntarioGridForecast.Report/definition/`. `powerbi/scripts/validate_pbir.py` checks every file against its declared Microsoft JSON schema (needs `jsonschema`); `powerbi/scripts/check_bindings.py` checks every field reference against the TMDL model.
 - **Custom Theme**: `powerbi/theme-ontario-grid-architectural.json` (registered in `OntarioGridForecast.Report/StaticResources/RegisteredResources/OntarioGridArchitectural.json`).
 
 ## Data Sources (Live, Zero API Key)

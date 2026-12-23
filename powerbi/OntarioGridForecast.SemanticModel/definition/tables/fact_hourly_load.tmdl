@@ -112,6 +112,12 @@ table fact_hourly_load
 		summarizeBy: none
 		sourceColumn: anomaly_driver
 
+	/// Surge (above expectation), Drop (below expectation) or Normal, for chart colouring.
+	column anomaly_direction = IF(fact_hourly_load[is_anomaly], IF(fact_hourly_load[residual_mw] > 0, "Surge", "Drop"), "Normal")
+		dataType: string
+		lineageTag: 20000000-0000-4000-8000-000000000317
+		summarizeBy: none
+
 	partition fact_hourly_load = m
 		mode: import
 		source =
