@@ -451,3 +451,15 @@
         )
     RETURN
         DIVIDE(_Val, 100)
+
+// Mean temperature (deg C) of the hourly rows in context. Scatter X for Demand vs. Temperature; equals the hour's value when Details is timestamp_local.
+[Scatter Temperature (°C)] :=
+    AVERAGE(fact_hourly_load[temp_c])
+
+// Mean Ontario demand (MW) of the hourly rows in context. Scatter Y for Demand vs. Temperature; equals the hour's value when Details is timestamp_local.
+[Scatter Demand MW] :=
+    AVERAGE(fact_hourly_load[ontario_demand_mw])
+
+// Mean residual z-score of the hourly rows in context. Scatter Y for the anomaly z-score timeline; equals the hour's value when Details is timestamp_local.
+[Scatter Residual Z-Score] :=
+    AVERAGE(fact_hourly_load[residual_zscore])

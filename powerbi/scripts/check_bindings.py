@@ -4,8 +4,9 @@
 Covers field references (projections, sorts, filters, formatting expressions),
 queryRefs, sort fields, data visuals with nothing bound, formatting selectors, names,
 page bounds, overlaps, leftover legacy report.json, DAX references in measures,
-calculated columns and calculated tables, and that _Measures.tmdl and Measures.dax
-agree. It does not run DAX or render visuals. Standard library only.
+calculated columns and calculated tables, that _Measures.tmdl and Measures.dax
+agree, and that aggregate-only wells hold measures, aggregated columns, or columns
+whose summarizeBy is not none. It does not run DAX or render visuals. Standard library only.
 
     python powerbi/scripts/check_bindings.py
 """
@@ -115,6 +116,74 @@ def metadata_selectors(node):
             yield from metadata_selectors(value)
 
 
+# Roles whose fields Power BI must aggregate. A column there with summarizeBy none and no
+# aggregation function cannot be summarized, so the visual fails to render.
+# Scatter: when the visual has Details (PBIR role "Category", the Desktop "Values" well),
+# X, Y and Size are aggregated per detail value, and Desktop shows "Remove Values to display
+# x- and y-axis pairs". Without Details, scatter plots the raw X/Y pairs, so columns are fine.
+VALUE_ROLES = {
+    "lineChart": {"Y", "Y2"},
+    "areaChart": {"Y", "Y2"},
+    "stackedAreaChart": {"Y", "Y2"},
+    "columnChart": {"Y"},
+    "clusteredColumnChart": {"Y"},
+    "stackedColumnChart": {"Y"},
+    "barChart": {"Y"},
+    "clusteredBarChart": {"Y"},
+    "stackedBarChart": {"Y"},
+    "lineClusteredColumnComboChart": {"Y", "Y2"},
+    "lineStackedColumnComboChart": {"Y", "Y2"},
+    "waterfallChart": {"Y"},
+    "card": {"Values"},
+    "multiRowCard": {"Values"},
+    "kpi": {"Indicator"},
+    "gauge": {"Y"},
+}
+SCATTER_VALUE_ROLES = {"X", "Y", "Size"}
+
+
+def column_summaries():
+    """Return {(table, column): summarizeBy}; TMDL defaults to "sum" when summarizeBy is absent."""
+    out = {}
+    for path in sorted(TABLES.glob("*.tmdl")):
+        table = col = None
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if m := re.match(r"table (?:'(.+)'|(\S+))$", line):
+                table = m[1] or m[2]
+            elif m := re.match(r"	column (?:'((?:[^']|'')+)'|([^\s=]+))", line):
+                col = (m[1] or m[2]).replace("''", "'")
+                out[(table, col)] = "default"
+            elif re.match(r"	(measure|partition|hierarchy) ", line):
+                col = None
+            elif col and (m := re.match(r"		summarizeBy: (\S+)", line)):
+                out[(table, col)] = m[1]
+    return out
+
+
+def check_aggregation(doc, where, summaries):
+    visual = doc["visual"]
+    vtype = visual.get("visualType")
+    qs = visual.get("query", {}).get("queryState", {})
+    if vtype == "scatterChart":
+        if not qs.get("Category", {}).get("projections"):
+            return
+        roles = SCATTER_VALUE_ROLES
+    else:
+        roles = VALUE_ROLES.get(vtype, set())
+    for role in sorted(roles & qs.keys()):
+        for proj in qs[role].get("projections", []):
+            field = proj.get("field", {})
+            if "Column" not in field:
+                continue  # measures and Aggregation(...) projections are already aggregated
+            col = field["Column"]
+            entity = col["Expression"]["SourceRef"].get("Entity")
+            summary = summaries.get((entity, col["Property"]), "default")
+            if summary == "none":
+                hint = " (scatter has Details, so X/Y/Size are aggregated)" if vtype == "scatterChart" else ""
+                errors.append(f"{where}: {role} uses column {entity}[{col['Property']}] with summarizeBy none "
+                              f"and no aggregation{hint}; bind a measure or an aggregation")
+
+
 def check_visual(path, page, model):
     doc = json.loads(path.read_text(encoding="utf-8"))
     where = f"{page['displayName']} / {doc['name']} ({doc['visual']['visualType']})"
@@ -164,6 +233,7 @@ def main() -> int:
         errors.append("pages.json activePageName is not a page")
 
     names, filters, total = [], [], 0
+    summaries = column_summaries()
     for name in [n for n in meta["pageOrder"] if n in folders]:
         page = json.loads((pages_dir / name / "page.json").read_text(encoding="utf-8"))
         if page["name"] != name:
@@ -172,6 +242,8 @@ def main() -> int:
         visuals = [check_visual(p, page, model) for p in sorted((pages_dir / name).glob("visuals/*/visual.json"))]
         if not visuals:
             errors.append(f"{page['displayName']}: page has no visuals")
+        for v, where, _ in visuals:
+            check_aggregation(v, where, summaries)
         for i, (a, where_a, n) in enumerate(visuals):
             nrefs += n
             pa = a["position"]

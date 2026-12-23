@@ -36,17 +36,17 @@
           "projections": [
             {
               "field": {
-                "Column": {
+                "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "fact_hourly_load"
+                      "Entity": "_Measures"
                     }
                   },
-                  "Property": "temp_c"
+                  "Property": "Scatter Temperature (°C)"
                 }
               },
-              "queryRef": "fact_hourly_load.temp_c",
-              "nativeQueryRef": "temp_c",
+              "queryRef": "_Measures.Scatter Temperature (°C)",
+              "nativeQueryRef": "Scatter Temperature (°C)",
               "displayName": "Temperature (°C)"
             }
           ]
@@ -55,17 +55,17 @@
           "projections": [
             {
               "field": {
-                "Column": {
+                "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "fact_hourly_load"
+                      "Entity": "_Measures"
                     }
                   },
-                  "Property": "ontario_demand_mw"
+                  "Property": "Scatter Demand MW"
                 }
               },
-              "queryRef": "fact_hourly_load.ontario_demand_mw",
-              "nativeQueryRef": "ontario_demand_mw",
+              "queryRef": "_Measures.Scatter Demand MW",
+              "nativeQueryRef": "Scatter Demand MW",
               "displayName": "Ontario demand (MW)"
             }
           ]

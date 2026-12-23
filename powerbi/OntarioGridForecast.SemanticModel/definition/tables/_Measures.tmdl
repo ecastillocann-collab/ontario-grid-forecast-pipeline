@@ -549,6 +549,24 @@ table _Measures
 		displayFolder: Report Support
 		lineageTag: 30000000-0000-4000-8000-000000000050
 
+	/// Mean temperature (deg C) of the hourly rows in context. Scatter X for Demand vs. Temperature; equals the hour's value when Details is timestamp_local.
+	measure 'Scatter Temperature (°C)' = AVERAGE(fact_hourly_load[temp_c])
+		formatString: 0.0
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000051
+
+	/// Mean Ontario demand (MW) of the hourly rows in context. Scatter Y for Demand vs. Temperature; equals the hour's value when Details is timestamp_local.
+	measure 'Scatter Demand MW' = AVERAGE(fact_hourly_load[ontario_demand_mw])
+		formatString: #,0" MW"
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000052
+
+	/// Mean residual z-score of the hourly rows in context. Scatter Y for the anomaly z-score timeline; equals the hour's value when Details is timestamp_local.
+	measure 'Scatter Residual Z-Score' = AVERAGE(fact_hourly_load[residual_zscore])
+		formatString: 0.00
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000053
+
 	column _Placeholder
 		dataType: string
 		isHidden
