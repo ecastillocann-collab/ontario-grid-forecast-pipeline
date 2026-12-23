@@ -4,16 +4,31 @@ import json
 from pathlib import Path
 
 import duckdb
+import numpy as np
 import pandas as pd
 import pytest
 
+from ontario_grid.bronze import ingest_previous_runs, sha256_file
 from ontario_grid.config import (
     ANOMALY_Z_THRESHOLD,
+    BRONZE_DIR,
     DUCKDB_PATH,
     GOLD_DIR,
     MANIFEST_PATH,
     MODEL_NAME_BASELINE,
     MODEL_NAME_ML,
+    MODEL_NAME_ML_FORECAST_WX,
+    MODEL_NAME_ML_LIVE_LIKE,
+    PREVIOUS_RUNS_FILE,
+    PipelinePaths,
+)
+from ontario_grid.forecast_weather import (
+    WEATHER_COLS,
+    WEATHER_FEATURE_COLS,
+    build_weather_features,
+    monthly_lead,
+    rolling_origin_lead,
+    with_forecast_weather,
 )
 
 EXPECTED_SCHEMAS: dict[str, list[str]] = {
@@ -202,3 +217,96 @@ def test_forecast_7d_baseline_populated_from_prior_week() -> None:
     exact = matched.notna()
     assert exact.sum() > 0
     assert (fc.loc[exact, "baseline_mw"].round(2) == matched[exact].round(2)).all()
+
+
+REPORT_PATH = GOLD_DIR / "realistic_backtest_report.json"
+
+
+def _all_rows() -> pd.DataFrame:
+    bt = pd.read_csv(GOLD_DIR / "fact_backtest_summary.csv")
+    return bt[bt["eval_month"] == "ALL"].set_index("model_name")
+
+
+def test_previous_runs_cache_matches_manifest_and_is_not_refetched(monkeypatch: pytest.MonkeyPatch) -> None:
+    path = BRONZE_DIR / PREVIOUS_RUNS_FILE
+    assert path.exists(), "Archived forecast-weather pull missing"
+    files = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))["files"]
+    manifest = {f["file_path"]: f for f in files}
+    assert sha256_file(path) == manifest[PREVIOUS_RUNS_FILE]["sha256"]
+
+    def _no_network(*args: object, **kwargs: object) -> None:
+        raise AssertionError("cached Previous Runs file was refetched")
+
+    monkeypatch.setattr("ontario_grid.bronze._http_get_with_retry", _no_network)
+    assert ingest_previous_runs(PipelinePaths(), manifest)["status"] == "cached"
+
+
+def test_realistic_backtest_rows_are_paired_with_observed_run() -> None:
+    bt = pd.read_csv(GOLD_DIR / "fact_backtest_summary.csv")
+    keys = ["eval_month", "season", "hour_group", "row_count"]
+    observed = bt.loc[bt["model_name"] == MODEL_NAME_ML, keys].reset_index(drop=True)
+    for name in (MODEL_NAME_ML_FORECAST_WX, MODEL_NAME_ML_LIVE_LIKE):
+        realistic = bt.loc[bt["model_name"] == name, keys].reset_index(drop=True)
+        pd.testing.assert_frame_equal(observed, realistic)
+
+
+@pytest.mark.parametrize("name", [MODEL_NAME_ML_FORECAST_WX, MODEL_NAME_ML_LIVE_LIKE])
+def test_realistic_backtest_beats_baseline_and_not_upper_bound(name: str) -> None:
+    rows = _all_rows()
+    assert rows.loc[name, "mape"] < rows.loc[MODEL_NAME_BASELINE, "mape"]
+    assert rows.loc[name, "mape"] > rows.loc[MODEL_NAME_ML, "mape"]
+
+
+def test_realistic_backtest_report_coverage_and_dq() -> None:
+    report = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
+    scored = int(_all_rows().loc[MODEL_NAME_ML, "row_count"])
+    assert report["scored_rows"] == scored
+    for counts in report["scored_rows_by_lead"].values():
+        assert sum(counts.values()) == scored
+
+    coverage = report["interval_90pct"]["coverage_pct"]
+    assert all(0.0 < v <= 100.0 for v in coverage.values())
+    # Calibration residuals are covered at about the nominal rate by construction
+    assert coverage["forecast_weather_interval_on_forecast_weather_backtest"] == pytest.approx(90.0, abs=1.5)
+
+    dq = report["forecast_weather_dq"]
+    assert dq["hours_returned"] == 8496
+    assert all(n == 0 for leads in dq["nulls_by_variable_and_lead"].values() for n in leads.values())
+    # A row absent from the pull must be counted as a fallback, never scored silently
+    assert dq["scored_rows_missing_from_pull"] <= dq["fallback_rows_monthly"] <= scored
+
+
+def test_live_interval_uses_forecast_weather_calibration() -> None:
+    fc = pd.read_csv(GOLD_DIR / "fact_forecast_7d.csv")
+    widths = json.loads(REPORT_PATH.read_text(encoding="utf-8"))["interval_90pct"]["avg_width_mw"]
+    avg_width = (fc["upper_90_mw"] - fc["lower_90_mw"]).mean()
+    assert avg_width == pytest.approx(widths["forecast_weather_calibrated"], abs=0.1)
+
+
+def test_lead_mappings() -> None:
+    days = pd.Series(pd.date_range("2026-01-28", "2026-02-10", freq="D"))
+    assert monthly_lead(days).tolist() == [7, 7, 7, 7, 1, 2, 3, 4, 5, 6, 7, 7, 7, 7]
+    assert rolling_origin_lead(days, pd.Timestamp("2026-01-28")).tolist() == [1, 2, 3, 4, 5, 6, 7] * 2
+
+
+def test_forecast_weather_features_use_mapped_lead_and_fall_back_when_missing() -> None:
+    grid = pd.MultiIndex.from_product(
+        [pd.date_range("2026-01-01", periods=3, freq="D"), range(1, 25)], names=["date", "hour_num"]
+    ).to_frame(index=False)
+    # Every variable equals 10 x lead, so each value reveals which lead it came from
+    pull = grid.assign(**{f"{c}__{n}": 10.0 * n for c in WEATHER_COLS for n in range(1, 8)})
+    pull.loc[pull.index[-1], "temp_c__3"] = np.nan
+    seed = pd.DataFrame({"date": pd.Timestamp("2025-12-31"), "hour_num": range(1, 25), "temp_c": -5.0})
+
+    features = build_weather_features(pull, monthly_lead(pull["date"]), seed)
+    day1, day2 = features.loc[pd.Timestamp("2026-01-01")], features.loc[pd.Timestamp("2026-01-02")]
+    assert (day1["temp_c"] == 10.0).all() and (day1["temp_lag_24h"] == -5.0).all()
+    assert (day2["temp_c"] == 20.0).all() and (day2["temp_lag_24h"] == 10.0).all()
+    assert (day2["cdd"] == 2.0).all() and (day1["hdd_sq"] == 64.0).all()
+    assert day2["rolling_24h_temp_mean"].iloc[-1] == pytest.approx(20.0)
+
+    observed = grid.assign(**{c: 99.0 for c in WEATHER_FEATURE_COLS})
+    scored, fallback = with_forecast_weather(observed, features)
+    assert fallback.tolist() == [False] * 71 + [True]
+    assert (scored.loc[71, WEATHER_FEATURE_COLS] == 99.0).all()
+    assert scored.loc[70, "temp_c"] == 30.0

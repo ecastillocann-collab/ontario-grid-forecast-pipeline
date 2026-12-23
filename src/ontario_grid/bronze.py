@@ -15,6 +15,11 @@ from ontario_grid.config import (
     IESO_HISTORICAL_YEARS,
     OPEN_METEO_ARCHIVE_URL,
     OPEN_METEO_FORECAST_URL,
+    OPEN_METEO_PREVIOUS_RUNS_URL,
+    PREVIOUS_RUNS_END,
+    PREVIOUS_RUNS_FILE,
+    PREVIOUS_RUNS_MAX_LEAD,
+    PREVIOUS_RUNS_START,
     TIMEZONE,
     TORONTO_LAT,
     TORONTO_LON,
@@ -117,6 +122,33 @@ def _extract_ieso_max_date(csv_path: Path) -> date:
     return max_d
 
 
+def ingest_previous_runs(
+    paths: PipelinePaths, manifest: dict[str, dict[str, Any]], force: bool = False
+) -> dict[str, Any]:
+    """Cache archived forecasts (leads 1..7 days, plus the lead-0 values for reference)."""
+    variables = [
+        var if lead == 0 else f"{var}_previous_day{lead}"
+        for var in WEATHER_VARS
+        for lead in range(PREVIOUS_RUNS_MAX_LEAD + 1)
+    ]
+    params = {
+        "latitude": TORONTO_LAT,
+        "longitude": TORONTO_LON,
+        "start_date": PREVIOUS_RUNS_START,
+        "end_date": PREVIOUS_RUNS_END,
+        "hourly": ",".join(variables),
+        "timezone": TIMEZONE,
+    }
+    return _download_if_needed(
+        OPEN_METEO_PREVIOUS_RUNS_URL,
+        paths.bronze / PREVIOUS_RUNS_FILE,
+        manifest,
+        immutable=True,
+        force=force,
+        params=params,
+    )
+
+
 def run_bronze_ingestion(paths: PipelinePaths | None = None, force: bool = False) -> dict[str, Any]:
     """Ingest IESO hourly demand CSVs and Open-Meteo historical + forecast JSONs."""
     paths = paths or PipelinePaths()
@@ -187,6 +219,9 @@ def run_bronze_ingestion(paths: PipelinePaths | None = None, force: bool = False
         force=force,
         params=forecast_params,
     )
+
+    # 5. Open-Meteo Previous Runs (archived forecasts for the realistic backtest)
+    ingest_previous_runs(paths, manifest, force=force)
 
     _save_manifest(paths.manifest_path, manifest)
     return {

@@ -1,6 +1,6 @@
 {
-  "updated_at_utc": "2026-12-21T11:55:50.714853+00:00",
-  "file_count": 11,
+  "updated_at_utc": "2026-12-23T08:14:54.360333+00:00",
+  "file_count": 12,
   "files": [
     {
       "source_url": "https://reports-public.ieso.ca/public/Demand/PUB_Demand_2022.csv",
@@ -99,6 +99,15 @@
       "bytes": 16689,
       "fetched_at_utc": "2026-12-21T11:55:50.714120+00:00",
       "immutable": false,
+      "status": "updated"
+    },
+    {
+      "source_url": "https://previous-runs-api.open-meteo.com/v1/forecast?latitude=43.6532&longitude=-79.3832&start_date=2026-01-01&end_date=2026-12-20&hourly=temperature_2m%2Ctemperature_2m_previous_day1%2Ctemperature_2m_previous_day2%2Ctemperature_2m_previous_day3%2Ctemperature_2m_previous_day4%2Ctemperature_2m_previous_day5%2Ctemperature_2m_previous_day6%2Ctemperature_2m_previous_day7%2Crelative_humidity_2m%2Crelative_humidity_2m_previous_day1%2Crelative_humidity_2m_previous_day2%2Crelative_humidity_2m_previous_day3%2Crelative_humidity_2m_previous_day4%2Crelative_humidity_2m_previous_day5%2Crelative_humidity_2m_previous_day6%2Crelative_humidity_2m_previous_day7%2Cwind_speed_10m%2Cwind_speed_10m_previous_day1%2Cwind_speed_10m_previous_day2%2Cwind_speed_10m_previous_day3%2Cwind_speed_10m_previous_day4%2Cwind_speed_10m_previous_day5%2Cwind_speed_10m_previous_day6%2Cwind_speed_10m_previous_day7%2Capparent_temperature%2Capparent_temperature_previous_day1%2Capparent_temperature_previous_day2%2Capparent_temperature_previous_day3%2Capparent_temperature_previous_day4%2Capparent_temperature_previous_day5%2Capparent_temperature_previous_day6%2Capparent_temperature_previous_day7&timezone=America%2FToronto",
+      "file_path": "open_meteo_previous_runs_2026.json",
+      "sha256": "3c402c2bd08fa01e2b7adee51ad750389fb57239ad30076f767ab355205dd5f6",
+      "bytes": 1335893,
+      "fetched_at_utc": "2026-12-23T08:14:54.359082+00:00",
+      "immutable": true,
       "status": "updated"
     }
   ]

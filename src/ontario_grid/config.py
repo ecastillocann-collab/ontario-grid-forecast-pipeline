@@ -19,6 +19,7 @@ IESO_CURRENT_URL = f"{IESO_BASE_URL}/PUB_Demand.csv"
 
 OPEN_METEO_ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+OPEN_METEO_PREVIOUS_RUNS_URL = "https://previous-runs-api.open-meteo.com/v1/forecast"
 TORONTO_LAT = 43.6532
 TORONTO_LON = -79.3832
 TIMEZONE = "America/Toronto"
@@ -28,6 +29,13 @@ WEATHER_VARS = (
     "wind_speed_10m",
     "apparent_temperature",
 )
+
+# Archived forecast weather for the realistic backtest (fixed pull, committed to the repo).
+# Extend the end date, and re-pull, when the backtest window moves past it.
+PREVIOUS_RUNS_START = "2026-01-01"
+PREVIOUS_RUNS_END = "2026-12-20"
+PREVIOUS_RUNS_MAX_LEAD = 7  # previous_day8 is entirely null
+PREVIOUS_RUNS_FILE = "open_meteo_previous_runs_2026.json"
 
 # Data-quality bounds (Ontario grid demand typically ranges 10,000 - 26,000 MW)
 DEMAND_MIN_MW = 1.0
@@ -47,7 +55,9 @@ ANOMALY_SEVERE_Z_THRESHOLD = 3.5
 
 # Walk-forward backtest parameters
 BACKTEST_MONTHS = 12
-MODEL_NAME_ML = "HistGradientBoosting"
+MODEL_NAME_ML = "HistGradientBoosting"  # observed weather (upper bound)
+MODEL_NAME_ML_FORECAST_WX = "HistGradientBoosting_ForecastWeather"  # archived forecast weather (realistic)
+MODEL_NAME_ML_LIVE_LIKE = "HistGradientBoosting_ForecastWeather_7dOrigin"  # same, 7-day rolling origin
 MODEL_NAME_BASELINE = "SeasonalNaive_168h"
 
 # Ontario TOU-aligned hour peak periods (IESO Hour 1..24)

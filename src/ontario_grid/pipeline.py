@@ -24,6 +24,7 @@ def run_pipeline(force_bronze: bool = False) -> dict[str, Any]:
         bt_summary,
         bronze_file_count=bronze_res["bronze_files"],
         reject_count=silver_res["reject_rows"],
+        backtest_report=fc_stats["realistic_backtest"],
         paths=paths,
     )
 

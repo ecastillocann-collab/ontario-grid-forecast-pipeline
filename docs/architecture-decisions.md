@@ -12,10 +12,10 @@ This note explains the engineering and cost choices behind the Ontario Grid Load
 | Largest Gold table on disk | `fact_hourly_load.csv`, about 4.9 MB | repository file size |
 | Silver Parquet | `silver_hourly_load.parquet`, about 1.9 MB (generated locally, not committed) | local run |
 | DuckDB database | `ontario_grid.duckdb`, about 7.6 MB (generated locally, not committed) | local run |
-| Sources | 3 public endpoints, no API key: IESO demand CSVs, Open-Meteo archive, Open-Meteo forecast | `src/ontario_grid/config.py` |
+| Sources | 4 public endpoints, no API key: IESO demand CSVs, Open-Meteo archive, Open-Meteo forecast, Open-Meteo Previous Runs | `src/ontario_grid/config.py` |
 | Refresh cadence | Once per day at `08:30 America/Toronto` (EST), plus manual `workflow_dispatch` | `.github/workflows/daily-refresh.yml` |
 
-**Measured run times on GitHub Actions** (hosted `ubuntu-latest` runner):
+**Measured run times on GitHub Actions** (hosted `ubuntu-latest` runner, before the forecast-weather backtest was added; that backtest reuses the same 12 monthly models and only adds scoring):
 
 | Run | Trigger | Pipeline step | Full job (incl. dependency install, pytest, artifact upload) |
 |---|---|---|---|
@@ -55,35 +55,72 @@ The medallion layout (Bronze raw snapshots, Silver validated and feature-enginee
 
 Silver also computes `lag_24h` and a 24-hour rolling demand mean, but neither is in the model's feature list. At a 7-day horizon those values are not yet observed for most of the forecast window, so leaving them out avoids leakage.
 
-**Evaluation.** A 12-month expanding-window walk-forward backtest: for each month from `2026-01` to `2026-12`, the model trains only on earlier months and predicts that month. That gives 8,473 out-of-sample hours. The backtest uses observed weather for the predicted month (Open-Meteo archive, with gaps filled from recent past values in the Open-Meteo forecast API), so its metrics are an upper bound on live accuracy. The live 7-day forecast uses Open-Meteo forecast weather, which carries its own error.
+**Evaluation.** A 12-month expanding-window walk-forward backtest: for each month from `2026-01` to `2026-12`, the model trains only on earlier months and predicts that month. That gives 8,473 out-of-sample hours. Each monthly model is scored on the same hours with archived forecast weather (the realistic result) and with observed weather (an upper bound, because it assumes a perfect weather forecast).
 
-| Slice | HistGradientBoosting MAPE | Seasonal Naive (168h) MAPE | Change |
-|---|---:|---:|---:|
-| All hours | 3.56% | 6.57% | -45.8% |
-| On-Peak hours | 3.83% | 7.78% | -50.8% |
-| Summer (Jun–Aug, row-weighted) | 3.94% | 9.60% | -59.0% |
-| Winter (row-weighted) | 3.07% | 5.14% | -40.2% |
-| Spring (row-weighted) | 3.61% | 6.02% | -40.1% |
-| Fall (row-weighted) | 3.54% | 5.28% | -32.9% |
-| RMSE (all hours) | 753.05 MW | 1,495.86 MW | -49.7% |
+| Slice (MAPE unless noted) | Archived forecast weather (realistic) | Seasonal Naive (168h) | Realistic vs Naive | Observed weather (upper bound) |
+|---|---:|---:|---:|---:|
+| All hours | 4.68% | 6.57% | -28.7% | 3.56% |
+| On-Peak hours | 5.28% | 7.78% | -32.2% | 3.83% |
+| Summer (Jun–Aug, row-weighted) | 6.46% | 9.60% | -32.7% | 3.94% |
+| Winter (row-weighted) | 3.36% | 5.14% | -34.5% | 3.07% |
+| Spring (row-weighted) | 4.26% | 6.02% | -29.3% | 3.61% |
+| Fall (row-weighted) | 4.46% | 5.28% | -15.6% | 3.54% |
+| WAPE (all hours) | 4.78% | 6.64% | -28.1% | 3.58% |
+| RMSE (all hours) | 1,066.47 MW | 1,495.86 MW | -28.7% | 753.05 MW |
 
-**Honest limitation.** The model beat the baseline in 11 of the 12 backtest months. In `2026-12` it scored 3.60% MAPE against 3.48% for Seasonal Naive, and in `2026-10` the margin was narrow (3.34% vs 3.94%). The overall gain is real, but it is not uniform month to month.
+**Limitation.** On forecast weather the model beat the baseline in 10 of the 12 backtest months. It lost in `2026-10` (4.09% vs 3.94%) and `2026-12` (4.10% vs 3.48%). On observed weather it lost only in `2026-12` (3.60% vs 3.48%). The overall gain is real, but it is not uniform month to month.
 
-**Why this model over a naive baseline.** Seasonal Naive repeats the same hour from the prior week. It cannot react to a weather forecast, a holiday falling on a different weekday, or a seasonal shift. The largest gap is in summer, where cooling load swings with temperature and the baseline's error reaches 9.60%.
+### Scoring on archived forecast weather
+
+**Source.** The Open-Meteo Previous Runs API gives, for each hour, the value predicted about N days earlier (`<variable>_previous_dayN`). Bronze caches one fixed pull for `2026-01-01` to `2026-12-20`: 8,496 hours, four variables, leads 1 to 7, plus the lead-0 values for reference. It has no nulls and covers all 8,473 scored hours. Lead 8 is empty in the API, so 7 days is the longest lead available. The file is committed so the result can be reproduced.
+
+**Training does not change.** Each monthly model is fitted once, on observed weather from earlier months, and scored on each weather version (`forecast.py`, `forecast_weather.py`).
+
+**Lead mapping, monthly backtest (headline).** Lead = min(day of month, 7).
+
+| Day of month | Forecast used | Scored rows |
+|---|---|---:|
+| 1 to 6 | `previous_day1` to `previous_day6` | 288 each |
+| 7 and later | `previous_day7` | 6,745 |
+
+A month is predicted in one shot, so the horizon on day 8 and later is 8 to 31 days, longer than the 7-day lead used. That makes the weather somewhat optimistic for a true month-ahead forecast. The demand lags have the same limit: they look back 7 and 14 days, so later in the month they use demand from inside that month. The headline is best read as a mostly 7-day-ahead forecast from a model refitted monthly, not as a month-ahead forecast.
+
+**Lead mapping, 7-day rolling origin (secondary).** The live forecast has its origin at the last observed day and covers the next 7 days. This view copies that: consecutive 7-day blocks start on `2026-01-01`, and with the origin at the end of day D, days D+1 to D+7 get leads 1 to 7. Starting on the first scored day covers every row; the last block has 4 days. Leads 1 to 7 have between 1,200 and 1,224 rows each. It scores 4.50% MAPE, 4.61% WAPE, 1,060.86 MW RMSE, and 5.01% On-Peak MAPE, and beats the baseline in 11 of 12 months. Error grows with lead, from 3.97% at lead 1 to 5.35% at lead 7. The monthly models are reused, so a block that crosses a month end is partly scored by a model trained on up to 6 days after its origin.
+
+**Weather features.** Degree days, their squares, the 24-hour rolling mean, and the 24-hour lag are all rebuilt from the lead-mapped series on a continuous hourly timeline. For the first 24 hours of the pull, observed temperatures from `2025-12-31` supply the lag and fill the rolling window. On the first day of each later month or block, these two features come from the previous day's lead-7 forecast, although a live run would already have that day's observed temperature. This is slightly pessimistic: using observed values there would change MAPE by 0.005 points in the monthly view and 0.05 points in the 7-day view.
+
+**Missing values.** If any forecast-weather feature is missing, the row uses all of its observed weather features and is counted as a fallback. There were 0 fallbacks. The pull has a fixed end date, so hours after `2026-12-20` will be fallbacks in later runs. Extend `PREVIOUS_RUNS_END` in `config.py` as the backtest window moves on; otherwise the realistic score will drift toward the upper bound. Counts are in `data/gold/realistic_backtest_report.json`.
+
+**What the gap contains.** The difference from the upper bound is not only forecast error. Even the lead-0 values differ from the observed series (temperature RMSE 1.62 °C, against 1.98 °C at lead 1 and 3.66 °C at lead 7), because the archive and the forecast API are different weather products. The live forecast has the same mismatch, since it is trained on one and scored on the other.
+
+**Table design.** The new results are extra `model_name` values in `fact_backtest_summary`, not a new column. The Power BI table definition reads exactly 9 columns and its measures filter on exact model names, so both keep working. `HistGradientBoosting` still means observed weather (upper bound).
+
+**Anomaly detection still uses observed weather.** It asks whether demand was unusual given the weather that occurred, so observed weather is the right input.
+
+**Why this model over a naive baseline.** Seasonal Naive repeats the same hour from the prior week. It cannot react to a weather forecast, a holiday falling on a different weekday, or a seasonal shift. The largest gap in percentage points is in summer (6.46% vs 9.60%), where cooling load swings with temperature.
 
 **Why this model over deep learning.**
 - The dataset is tabular and modest: 43.5k rows with engineered calendar, weather, and lag features. Gradient-boosted trees are a strong, well-understood fit for that shape.
 - Training is fast enough on a CPU runner to refit 12 monthly backtest models, year-block cross-validation models for the earlier history, and the final production model in one pipeline step of under a minute.
 - The feature set is explicit and auditable, which makes it easier to explain a forecast to an operations audience.
-- This repository does not benchmark a deep learning model, so I do not claim one would be worse. The claim is that the simpler model already halves RMSE against the baseline and fits the compute budget. A neural model would need to beat 3.56% MAPE by enough to justify the extra complexity.
+- This repository does not benchmark a deep learning model, so I do not claim one would be worse. The claim is that the simpler model cuts RMSE by 28.7% against the baseline on forecast weather and fits the compute budget. A neural model would need to beat 4.68% MAPE on the same backtest by enough to justify the extra complexity.
 
-**Uncertainty.** The 90% prediction interval is calibrated per hour of day from the 5th and 95th percentiles of the walk-forward residuals (`forecast.py`). The published 7-day forecast (`2026-12-21` to `2026-12-27`) has an average band width of about 1,998 MW.
+**Uncertainty.** The 90% prediction interval is calibrated per hour of day from the 5th and 95th percentiles of the backtest residuals. The live forecast uses forecast weather, so its interval now uses the forecast-weather residuals. The published 7-day forecast (`2026-12-21` to `2026-12-27`) has an average band width of about 2,816 MW, up from about 1,998 MW with the observed-weather residuals.
+
+| Interval calibrated on | Scored on | Coverage | Coverage, held-out month |
+|---|---|---:|---:|
+| Forecast-weather residuals (in use) | Forecast-weather backtest | 89.8% | 88.5% |
+| Forecast-weather residuals (in use) | 7-day rolling origin | 92.0% | n/a |
+| Observed-weather residuals (previous method) | Forecast-weather backtest | 78.2% | n/a |
+| Observed-weather residuals | Observed-weather backtest | 89.8% | 88.9% |
+
+Coverage measured on the calibration residuals (the 89.8% rows) is optimistic. The held-out column calibrates on the other 11 months and tests on the month left out. The interval in use is slightly wide for the live 7-day horizon because most of its calibration rows are at lead 7. I kept it because it errs on the cautious side.
 
 ## 4. How the layers prevent silent forecast drift
 
 **Bronze: traceable raw inputs.**
-- Every downloaded file is recorded in `data/bronze/manifest.json` with its source URL, SHA-256 hash, byte size, and fetch time. The manifest tracks 11 files.
-- Prior-year IESO and archive files are treated as immutable and reused when the local hash matches the manifest. Current-year and forecast files are refreshed each run.
+- Every downloaded file is recorded in `data/bronze/manifest.json` with its source URL, SHA-256 hash, byte size, and fetch time. The manifest tracks 12 files.
+- Prior-year IESO and archive files, and the archived forecast-weather pull, are treated as immutable and reused when the local hash matches the manifest. Current-year and forecast files are refreshed each run.
 - HTTP requests retry up to 3 times with backoff, then raise an error, so a failed download stops the run instead of producing partial data (`bronze.py`).
 
 **Silver: quarantine instead of silent drops.** Rows that fail validation are written to `silver_rejects` (DuckDB table and `data/silver/silver_rejects.parquet`) with a `reject_reason`, not discarded. The gate checks for invalid dates, invalid hours, duplicate `(date, hour)` keys, null demand, demand out of range (Ontario demand 1–40,000 MW, market demand up to 45,000 MW), missing weather, and temperature outside -50 °C to 50 °C. It also builds the full expected hourly grid and records any missing hour as `missing_hour_gap`.
@@ -101,12 +138,12 @@ On the verified run, `silver_rejects` holds 24 rows, all `missing_hour_gap`, spr
 | gold | `fact_hourly_load_row_count` | At least 35,000 hourly rows, so a truncated source is visible |
 | gold | `fact_hourly_load_pk_unique` | No duplicate hourly keys |
 | gold | `fact_hourly_load_no_null_core` | No nulls in demand or temperature |
-| forecast | `backtest_beats_seasonal_naive` | Model still beats the baseline on MAPE, WAPE, RMSE, and On-Peak MAPE |
+| forecast | `backtest_beats_seasonal_naive` | Observed-weather model still beats the baseline on MAPE, WAPE, RMSE, and On-Peak MAPE. `pytest` separately checks that the forecast-weather runs beat it on MAPE |
 | forecast | `forecast_7d_row_count` | Exactly 168 forecast hours |
 | forecast | `forecast_90pct_interval_ordered` | `lower_90_mw <= forecast_mw <= upper_90_mw` |
 | anomaly | `weather_adjusted_anomalies_detected` | Anomaly detection produced results |
 
-**How failures actually surface.** The Gold layer records a failed check as `FAIL` in `fact_pipeline_checks`, but it does not stop the pipeline by itself. The enforcement step is `pytest`, which runs right after the pipeline in the daily workflow. `tests/test_pipeline.py` fails if any pipeline check is not `PASS`, if the model no longer beats the baseline, if schemas drift, if Gold CSVs and DuckDB tables disagree, or if the 7-day baseline is missing. A failed test fails the Actions run, so the problem is visible in the run history instead of passing quietly. One known limit: the workflow uploads Gold artifacts but does not commit refreshed Gold CSVs back to the repository, and it sends no separate alert beyond the failed-run status.
+**How failures actually surface.** The Gold layer records a failed check as `FAIL` in `fact_pipeline_checks`, but it does not stop the pipeline by itself. The enforcement step is `pytest`, which runs right after the pipeline in the daily workflow. `tests/test_pipeline.py` fails if any pipeline check is not `PASS`, if the model no longer beats the baseline on observed or forecast weather, if schemas drift, if Gold CSVs and DuckDB tables disagree, or if the 7-day baseline is missing. A failed test fails the Actions run, so the problem is visible in the run history instead of passing quietly. One known limit: the workflow uploads Gold artifacts but does not commit refreshed Gold CSVs back to the repository, and it sends no separate alert beyond the failed-run status.
 
 ## 5. Summary
 
@@ -115,6 +152,6 @@ On the verified run, `silver_rejects` holds 24 rows, all `missing_hour_gap`, spr
 | Compute | DuckDB in-process on a GitHub Actions runner | 43.5k rows, one daily batch, full job about 1.5 minutes |
 | Storage | Parquet for Silver, DuckDB plus CSV for Gold | Columnar local files, direct Power BI CSV import |
 | Scheduling | Daily GitHub Actions cron plus manual dispatch | No always-on infrastructure |
-| Model | HistGradientBoostingRegressor, 25 features (calendar and demand lags known 7 days ahead; weather observed in the backtest, forecast in live runs) | 3.56% vs 6.57% MAPE, fast CPU training, auditable features |
-| Evaluation | 12-month walk-forward backtest | Out-of-sample results by month, season, and TOU period |
+| Model | HistGradientBoostingRegressor, 25 features (calendar and demand lags known 7 days ahead; weather from forecasts) | 4.68% vs 6.57% MAPE on archived forecast weather (3.56% on observed weather, the upper bound), fast CPU training, auditable features |
+| Evaluation | 12-month walk-forward backtest scored on archived forecast weather, with observed weather as the upper bound | Out-of-sample results by month, season, and TOU period |
 | Data quality | SHA-256 manifest, `silver_rejects` quarantine, 9 Gold checks, pytest gate in CI | Bad or missing data is recorded and surfaced, not silently absorbed |

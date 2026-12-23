@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import date, datetime, timezone
 from typing import Any
 
@@ -10,6 +11,7 @@ from ontario_grid.config import (
     ANOMALY_Z_THRESHOLD,
     MODEL_NAME_BASELINE,
     MODEL_NAME_ML,
+    MODEL_NAME_ML_FORECAST_WX,
     PipelinePaths,
     hour_peak_period,
     month_to_season,
@@ -87,9 +89,10 @@ def run_gold_layer(
     *,
     bronze_file_count: int,
     reject_count: int,
+    backtest_report: dict[str, Any],
     paths: PipelinePaths | None = None,
 ) -> dict[str, Any]:
-    """Publish Gold star-schema tables to DuckDB and CSVs, plus fact_pipeline_checks."""
+    """Publish Gold star-schema tables to DuckDB and CSVs, plus fact_pipeline_checks and the backtest report JSON."""
     paths = paths or PipelinePaths()
     paths.ensure_dirs()
     run_ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -138,6 +141,11 @@ def run_gold_layer(
         (fact_backtest_summary["eval_month"] == "ALL") & (fact_backtest_summary["model_name"] == MODEL_NAME_BASELINE)
     ].iloc[0]
 
+    fw_all = fact_backtest_summary[
+        (fact_backtest_summary["eval_month"] == "ALL")
+        & (fact_backtest_summary["model_name"] == MODEL_NAME_ML_FORECAST_WX)
+    ].iloc[0]
+
     dup_pk = int(fact_hourly_load.duplicated(subset=["date_key", "hour_num"]).sum())
     null_demand = int(fact_hourly_load["ontario_demand_mw"].isna().sum())
     null_temp = int(fact_hourly_load["temp_c"].isna().sum())
@@ -159,7 +167,7 @@ def run_gold_layer(
         ("gold", "fact_hourly_load_row_count", "PASS" if len(fact_hourly_load) >= 35000 else "FAIL", float(len(fact_hourly_load)), f"Hourly demand rows from {min_d.isoformat()} to {pd.to_datetime(enriched_load_df['date']).max().date().isoformat()}"),
         ("gold", "fact_hourly_load_pk_unique", "PASS" if dup_pk == 0 else "FAIL", float(dup_pk), "Zero duplicate (date_key, hour_num) primary keys"),
         ("gold", "fact_hourly_load_no_null_core", "PASS" if (null_demand == 0 and null_temp == 0) else "FAIL", float(null_demand + null_temp), "Zero nulls in ontario_demand_mw and temp_c"),
-        ("forecast", "backtest_beats_seasonal_naive", "PASS" if beats_baseline else "FAIL", round(float(base_all["mape"]) - float(ml_all["mape"]), 4), f"ML MAPE {ml_all['mape']:.2f}% vs SeasonalNaive {base_all['mape']:.2f}%"),
+        ("forecast", "backtest_beats_seasonal_naive", "PASS" if beats_baseline else "FAIL", round(float(base_all["mape"]) - float(ml_all["mape"]), 4), f"ML MAPE {ml_all['mape']:.2f}% on observed weather (upper bound) vs SeasonalNaive {base_all['mape']:.2f}%; {fw_all['mape']:.2f}% on archived forecast weather"),
         ("forecast", "forecast_7d_row_count", "PASS" if len(fact_forecast_7d) == 168 else "FAIL", float(len(fact_forecast_7d)), "168 hourly rows for 7-day forward horizon"),
         ("forecast", "forecast_90pct_interval_ordered", "PASS" if interval_valid else "FAIL", 1.0 if interval_valid else 0.0, "lower_90_mw <= forecast_mw <= upper_90_mw"),
         ("anomaly", "weather_adjusted_anomalies_detected", "PASS" if anomaly_count > 0 else "FAIL", float(anomaly_count), f"Hours with |residual_zscore| >= {ANOMALY_Z_THRESHOLD}"),
@@ -204,6 +212,10 @@ def run_gold_layer(
             con.execute(f"CREATE OR REPLACE TABLE {table_name} AS SELECT * FROM _tmp_{table_name}")
     finally:
         con.close()
+
+    # Interval coverage, lead mapping and forecast-weather DQ counts behind the realistic backtest
+    report_path = paths.gold / "realistic_backtest_report.json"
+    report_path.write_text(json.dumps(backtest_report, indent=2) + "\n", encoding="utf-8")
 
     return {
         "csv_paths": csv_paths,

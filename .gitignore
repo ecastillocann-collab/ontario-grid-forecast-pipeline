@@ -7,6 +7,7 @@ __pycache__/
 data/bronze/*.csv
 data/bronze/*.json
 !data/bronze/manifest.json
+!data/bronze/open_meteo_previous_runs_2026.json
 data/silver/*.parquet
 data/warehouse/*.duckdb
 *.egg-info/

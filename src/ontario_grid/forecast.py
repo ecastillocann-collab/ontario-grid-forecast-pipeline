@@ -17,9 +17,21 @@ from ontario_grid.config import (
     DEGREE_DAY_BASE_C,
     MODEL_NAME_BASELINE,
     MODEL_NAME_ML,
+    MODEL_NAME_ML_FORECAST_WX,
+    MODEL_NAME_ML_LIVE_LIKE,
     PipelinePaths,
     hour_peak_period,
     month_to_season,
+)
+from ontario_grid.forecast_weather import (
+    build_weather_features,
+    coverage_pct,
+    cross_month_coverage_pct,
+    hourly_quantiles,
+    load_previous_runs,
+    monthly_lead,
+    rolling_origin_lead,
+    with_forecast_weather,
 )
 from ontario_grid.holidays_on import ontario_statutory_holidays
 from ontario_grid.silver import load_forecast_weather
@@ -125,83 +137,10 @@ def _compute_metrics(y_true: np.ndarray, y_pred: np.ndarray, is_peak: np.ndarray
     }
 
 
-def _classify_anomaly(row: pd.Series) -> tuple[str, str, str]:
-    z = float(row["residual_zscore"])
-    if abs(z) < ANOMALY_Z_THRESHOLD:
-        return "Normal", "Normal", "None"
-
-    severity = "Severe" if abs(z) >= ANOMALY_SEVERE_Z_THRESHOLD else "Moderate"
-    direction = "Surge" if z > 0 else "Drop"
-
-    if bool(row["is_ontario_holiday"]):
-        driver = "Holiday Load Shift"
-    elif direction == "Surge" and float(row["cdd"]) >= 6.0:
-        driver = "Heatwave Cooling Spike"
-    elif direction == "Surge" and float(row["hdd"]) >= 22.0:
-        driver = "Cold Snap Heating Spike"
-    elif direction == "Surge" and row["peak_period"] == "On-Peak":
-        driver = "On-Peak Demand Surge"
-    elif direction == "Surge":
-        driver = "Unexplained Load Surge"
-    elif direction == "Drop" and float(row["cdd"]) >= 4.0:
-        driver = "Mild / Post-Storm Cooling Dip"
-    elif direction == "Drop" and bool(row["is_weekend"]):
-        driver = "Weekend Low-Load Dip"
-    else:
-        driver = "Industrial / Outage Load Drop"
-
-    return f"{severity} {direction} - {driver}", severity, driver
-
-
-def run_forecast_and_anomalies(
-    paths: PipelinePaths | None = None,
-) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, dict[str, Any]]:
-    """Run walk-forward backtest, full-history weather-adjusted anomaly detection, and 7d forecast."""
-    paths = paths or PipelinePaths()
-    con = duckdb.connect(str(paths.duckdb_path), read_only=True)
-    try:
-        silver = con.execute("SELECT * FROM silver_hourly_load ORDER BY date_key, hour_num").fetchdf()
-    finally:
-        con.close()
-
-    df = _add_model_features(silver)
-    df["eval_month"] = pd.to_datetime(df["date"]).dt.strftime("%Y-%m")
-
-    # Identify the last BACKTEST_MONTHS calendar months with at least 240 rows
-    month_counts = df.groupby("eval_month").size()
-    eligible_months = sorted(month_counts[month_counts >= 240].index.tolist())
-    backtest_months = eligible_months[-BACKTEST_MONTHS:]
-    backtest_set = set(backtest_months)
-
-    # 1. Walk-forward expanding-window backtest across backtest_months
-    oos_preds = pd.Series(np.nan, index=df.index, dtype="float64")
-    backtest_eval_frames: list[pd.DataFrame] = []
-
-    for em in backtest_months:
-        train_mask = (df["eval_month"] < em) & df["lag_168h"].notna()
-        test_mask = (df["eval_month"] == em) & df["lag_168h"].notna()
-        X_train = df.loc[train_mask, FEATURE_COLS]
-        y_train = df.loc[train_mask, "ontario_demand_mw"].to_numpy()
-        X_test = df.loc[test_mask, FEATURE_COLS]
-
-        model = _make_model()
-        model.fit(X_train, y_train)
-        preds = model.predict(X_test)
-        oos_preds.loc[test_mask] = preds
-
-        eval_slice = df.loc[
-            test_mask,
-            ["eval_month", "season", "hour_num", "peak_period", "ontario_demand_mw", "lag_168h"],
-        ].copy()
-        eval_slice["pred_ml"] = preds
-        eval_slice["pred_baseline"] = eval_slice["lag_168h"]
-        backtest_eval_frames.append(eval_slice)
-
-    bt_df = pd.concat(backtest_eval_frames, ignore_index=True)
-
-    # Build fact_backtest_summary (granular + ALL summary)
+def _summarize_backtest(bt_df: pd.DataFrame, pred_cols: dict[str, str]) -> pd.DataFrame:
+    """Granular (month x hour group) and ALL accuracy rows for each model."""
     summary_rows: list[dict[str, Any]] = []
-    for model_name, pred_col in ((MODEL_NAME_ML, "pred_ml"), (MODEL_NAME_BASELINE, "pred_baseline")):
+    for model_name, pred_col in pred_cols.items():
         # Overall ALL row
         overall_m = _compute_metrics(
             bt_df["ontario_demand_mw"].to_numpy(),
@@ -257,8 +196,119 @@ def run_forecast_and_anomalies(
                         "row_count": int(len(sub)),
                     }
                 )
+    return pd.DataFrame(summary_rows)
 
-    fact_backtest_summary = pd.DataFrame(summary_rows)
+
+def _months_beating_baseline(summary: pd.DataFrame) -> dict[str, dict[str, Any]]:
+    """Per ML variant: backtest months with lower MAPE than Seasonal Naive, and the months lost."""
+    monthly = summary[summary["hour_group"] == "All Hours"].pivot(
+        index="eval_month", columns="model_name", values="mape"
+    )
+    out: dict[str, dict[str, Any]] = {}
+    for name in (MODEL_NAME_ML, MODEL_NAME_ML_FORECAST_WX, MODEL_NAME_ML_LIVE_LIKE):
+        wins = monthly[name] < monthly[MODEL_NAME_BASELINE]
+        out[name] = {"won": int(wins.sum()), "of": int(len(wins)), "lost_months": wins.index[~wins].tolist()}
+    return out
+
+
+def _classify_anomaly(row: pd.Series) -> tuple[str, str, str]:
+    z = float(row["residual_zscore"])
+    if abs(z) < ANOMALY_Z_THRESHOLD:
+        return "Normal", "Normal", "None"
+
+    severity = "Severe" if abs(z) >= ANOMALY_SEVERE_Z_THRESHOLD else "Moderate"
+    direction = "Surge" if z > 0 else "Drop"
+
+    if bool(row["is_ontario_holiday"]):
+        driver = "Holiday Load Shift"
+    elif direction == "Surge" and float(row["cdd"]) >= 6.0:
+        driver = "Heatwave Cooling Spike"
+    elif direction == "Surge" and float(row["hdd"]) >= 22.0:
+        driver = "Cold Snap Heating Spike"
+    elif direction == "Surge" and row["peak_period"] == "On-Peak":
+        driver = "On-Peak Demand Surge"
+    elif direction == "Surge":
+        driver = "Unexplained Load Surge"
+    elif direction == "Drop" and float(row["cdd"]) >= 4.0:
+        driver = "Mild / Post-Storm Cooling Dip"
+    elif direction == "Drop" and bool(row["is_weekend"]):
+        driver = "Weekend Low-Load Dip"
+    else:
+        driver = "Industrial / Outage Load Drop"
+
+    return f"{severity} {direction} - {driver}", severity, driver
+
+
+def run_forecast_and_anomalies(
+    paths: PipelinePaths | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, dict[str, Any]]:
+    """Run walk-forward backtest, full-history weather-adjusted anomaly detection, and 7d forecast."""
+    paths = paths or PipelinePaths()
+    con = duckdb.connect(str(paths.duckdb_path), read_only=True)
+    try:
+        silver = con.execute("SELECT * FROM silver_hourly_load ORDER BY date_key, hour_num").fetchdf()
+    finally:
+        con.close()
+
+    df = _add_model_features(silver)
+    df["eval_month"] = pd.to_datetime(df["date"]).dt.strftime("%Y-%m")
+
+    # Identify the last BACKTEST_MONTHS calendar months with at least 240 rows
+    month_counts = df.groupby("eval_month").size()
+    eligible_months = sorted(month_counts[month_counts >= 240].index.tolist())
+    backtest_months = eligible_months[-BACKTEST_MONTHS:]
+    backtest_set = set(backtest_months)
+
+    # Score-time copies of df with weather features rebuilt from archived forecasts.
+    # Training always uses the observed features in df.
+    scored_mask = df["eval_month"].isin(backtest_set) & df["lag_168h"].notna()
+    first_target_day = pd.to_datetime(df.loc[scored_mask, "date"]).min()
+    previous_runs, weather_dq = load_previous_runs(paths)
+    df_fw, fallback_fw = with_forecast_weather(
+        df, build_weather_features(previous_runs, monthly_lead(previous_runs["date"]), df)
+    )
+    df_live, fallback_live = with_forecast_weather(
+        df,
+        build_weather_features(previous_runs, rolling_origin_lead(previous_runs["date"], first_target_day), df),
+    )
+
+    # 1. Walk-forward expanding-window backtest across backtest_months
+    oos_preds = pd.Series(np.nan, index=df.index, dtype="float64")
+    backtest_eval_frames: list[pd.DataFrame] = []
+
+    for em in backtest_months:
+        train_mask = (df["eval_month"] < em) & df["lag_168h"].notna()
+        test_mask = (df["eval_month"] == em) & df["lag_168h"].notna()
+        X_train = df.loc[train_mask, FEATURE_COLS]
+        y_train = df.loc[train_mask, "ontario_demand_mw"].to_numpy()
+        X_test = df.loc[test_mask, FEATURE_COLS]
+
+        model = _make_model()
+        model.fit(X_train, y_train)
+        preds = model.predict(X_test)
+        oos_preds.loc[test_mask] = preds
+
+        eval_slice = df.loc[
+            test_mask,
+            ["date", "eval_month", "season", "hour_num", "peak_period", "ontario_demand_mw", "lag_168h"],
+        ].copy()
+        eval_slice["pred_ml"] = preds
+        eval_slice["pred_ml_fw"] = model.predict(df_fw.loc[test_mask, FEATURE_COLS])
+        eval_slice["pred_ml_live"] = model.predict(df_live.loc[test_mask, FEATURE_COLS])
+        eval_slice["pred_baseline"] = eval_slice["lag_168h"]
+        backtest_eval_frames.append(eval_slice)
+
+    bt_df = pd.concat(backtest_eval_frames, ignore_index=True)
+
+    fact_backtest_summary = _summarize_backtest(
+        bt_df,
+        {
+            MODEL_NAME_ML: "pred_ml",
+            MODEL_NAME_BASELINE: "pred_baseline",
+            MODEL_NAME_ML_FORECAST_WX: "pred_ml_fw",
+            MODEL_NAME_ML_LIVE_LIKE: "pred_ml_live",
+        },
+    )
 
     # 2. Out-of-sample expected_demand_mw for earlier (pre-backtest) history via year-block CV
     pre_bt_mask = ~df["eval_month"].isin(backtest_set)
@@ -297,12 +347,48 @@ def run_forecast_and_anomalies(
     df["anomaly_severity"] = classified[1]
     df["anomaly_driver"] = classified[2]
 
-    # 3. Calibrated 90% prediction interval offsets per hour_num from 12m walk-forward residuals
-    bt_df["residual"] = bt_df["ontario_demand_mw"] - bt_df["pred_ml"]
-    q05_by_hour = bt_df.groupby("hour_num")["residual"].quantile(0.05).to_dict()
-    q95_by_hour = bt_df.groupby("hour_num")["residual"].quantile(0.95).to_dict()
-    global_q05 = float(bt_df["residual"].quantile(0.05))
-    global_q95 = float(bt_df["residual"].quantile(0.95))
+    # 3. 90% prediction interval offsets per hour_num. The live forecast runs on forecast weather,
+    # so its interval is calibrated on the forecast-weather backtest residuals.
+    hours = bt_df["hour_num"]
+    months = bt_df["eval_month"]
+    res_obs = bt_df["ontario_demand_mw"] - bt_df["pred_ml"]
+    res_fw = bt_df["ontario_demand_mw"] - bt_df["pred_ml_fw"]
+    res_live = bt_df["ontario_demand_mw"] - bt_df["pred_ml_live"]
+    q_obs = hourly_quantiles(res_obs, hours)
+    q_fw = hourly_quantiles(res_fw, hours)
+
+    scored_keys = pd.MultiIndex.from_arrays([pd.to_datetime(bt_df["date"]), bt_df["hour_num"]])
+    pull_keys = pd.MultiIndex.from_frame(previous_runs[["date", "hour_num"]])
+    live_lead = rolling_origin_lead(bt_df["date"], first_target_day)
+    backtest_report = {
+        "scored_rows": int(len(bt_df)),
+        "months_beating_baseline_mape": _months_beating_baseline(fact_backtest_summary),
+        "interval_90pct": {
+            "live_forecast_calibration": "forecast-weather backtest residuals",
+            "avg_width_mw": {
+                "observed_calibrated": round(float((q_obs["hi"] - q_obs["lo"]).mean()), 2),
+                "forecast_weather_calibrated": round(float((q_fw["hi"] - q_fw["lo"]).mean()), 2),
+            },
+            "coverage_pct": {
+                "observed_interval_on_observed_backtest": coverage_pct(res_obs, hours, q_obs),
+                "observed_interval_on_forecast_weather_backtest": coverage_pct(res_fw, hours, q_obs),
+                "forecast_weather_interval_on_forecast_weather_backtest": coverage_pct(res_fw, hours, q_fw),
+                "forecast_weather_interval_on_7d_origin_backtest": coverage_pct(res_live, hours, q_fw),
+                "cross_month_observed": cross_month_coverage_pct(res_obs, hours, months),
+                "cross_month_forecast_weather": cross_month_coverage_pct(res_fw, hours, months),
+            },
+        },
+        "forecast_weather_dq": {
+            **weather_dq,
+            "scored_rows_missing_from_pull": int((~scored_keys.isin(pull_keys)).sum()),
+            "fallback_rows_monthly": int(fallback_fw[scored_mask].sum()),
+            "fallback_rows_7d_origin": int(fallback_live[scored_mask].sum()),
+        },
+        "scored_rows_by_lead": {
+            "monthly": {int(k): int(v) for k, v in monthly_lead(bt_df["date"]).value_counts().sort_index().items()},
+            "7d_origin": {int(k): int(v) for k, v in live_lead.value_counts().sort_index().items()},
+        },
+    }
 
     # 4. Train final production model on all historical Silver rows and forecast next 7 days (168 hours)
     final_model = _make_model()
@@ -384,14 +470,8 @@ def run_forecast_and_anomalies(
     fc_preds = final_model.predict(fc_feat[FEATURE_COLS])
 
     run_ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    lower_90 = [
-        round(max(0.0, float(p) + min(0.0, float(q05_by_hour.get(int(h), global_q05)))), 2)
-        for p, h in zip(fc_preds, fc["hour_num"])
-    ]
-    upper_90 = [
-        round(float(p) + max(0.0, float(q95_by_hour.get(int(h), global_q95))), 2)
-        for p, h in zip(fc_preds, fc["hour_num"])
-    ]
+    lower_90 = np.maximum(0.0, fc_preds + fc["hour_num"].map(q_fw["lo"]).to_numpy()).round(2)
+    upper_90 = (fc_preds + fc["hour_num"].map(q_fw["hi"]).to_numpy()).round(2)
 
     fact_forecast_7d = pd.DataFrame(
         {
@@ -419,6 +499,7 @@ def run_forecast_and_anomalies(
         "backtest_months": backtest_months,
         "ml_overall": ml_all,
         "baseline_overall": base_all,
+        "realistic_backtest": backtest_report,
         "anomaly_count": int(df["is_anomaly"].sum()),
         "surge_count": int((df["is_anomaly"] & (df["residual_zscore"] > 0)).sum()),
         "drop_count": int((df["is_anomaly"] & (df["residual_zscore"] < 0)).sum()),

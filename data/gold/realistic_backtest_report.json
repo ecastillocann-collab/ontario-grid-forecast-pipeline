@@ -1,0 +1,113 @@
+{
+  "scored_rows": 8473,
+  "months_beating_baseline_mape": {
+    "HistGradientBoosting": {
+      "won": 11,
+      "of": 12,
+      "lost_months": [
+        "2026-12"
+      ]
+    },
+    "HistGradientBoosting_ForecastWeather": {
+      "won": 10,
+      "of": 12,
+      "lost_months": [
+        "2026-10",
+        "2026-12"
+      ]
+    },
+    "HistGradientBoosting_ForecastWeather_7dOrigin": {
+      "won": 11,
+      "of": 12,
+      "lost_months": [
+        "2026-12"
+      ]
+    }
+  },
+  "interval_90pct": {
+    "live_forecast_calibration": "forecast-weather backtest residuals",
+    "avg_width_mw": {
+      "observed_calibrated": 1997.93,
+      "forecast_weather_calibrated": 2816.26
+    },
+    "coverage_pct": {
+      "observed_interval_on_observed_backtest": 89.8,
+      "observed_interval_on_forecast_weather_backtest": 78.24,
+      "forecast_weather_interval_on_forecast_weather_backtest": 89.8,
+      "forecast_weather_interval_on_7d_origin_backtest": 92.03,
+      "cross_month_observed": 88.93,
+      "cross_month_forecast_weather": 88.52
+    }
+  },
+  "forecast_weather_dq": {
+    "hours_returned": 8496,
+    "duplicate_hours": 0,
+    "first_hour": "2026-01-01T00:00",
+    "last_hour": "2026-12-20T23:00",
+    "nulls_by_variable_and_lead": {
+      "temperature_2m": {
+        "lead_0": 0,
+        "lead_1": 0,
+        "lead_2": 0,
+        "lead_3": 0,
+        "lead_4": 0,
+        "lead_5": 0,
+        "lead_6": 0,
+        "lead_7": 0
+      },
+      "relative_humidity_2m": {
+        "lead_0": 0,
+        "lead_1": 0,
+        "lead_2": 0,
+        "lead_3": 0,
+        "lead_4": 0,
+        "lead_5": 0,
+        "lead_6": 0,
+        "lead_7": 0
+      },
+      "wind_speed_10m": {
+        "lead_0": 0,
+        "lead_1": 0,
+        "lead_2": 0,
+        "lead_3": 0,
+        "lead_4": 0,
+        "lead_5": 0,
+        "lead_6": 0,
+        "lead_7": 0
+      },
+      "apparent_temperature": {
+        "lead_0": 0,
+        "lead_1": 0,
+        "lead_2": 0,
+        "lead_3": 0,
+        "lead_4": 0,
+        "lead_5": 0,
+        "lead_6": 0,
+        "lead_7": 0
+      }
+    },
+    "scored_rows_missing_from_pull": 0,
+    "fallback_rows_monthly": 0,
+    "fallback_rows_7d_origin": 0
+  },
+  "scored_rows_by_lead": {
+    "monthly": {
+      "1": 288,
+      "2": 288,
+      "3": 288,
+      "4": 288,
+      "5": 288,
+      "6": 288,
+      "7": 6745
+    },
+    "7d_origin": {
+      "1": 1224,
+      "2": 1224,
+      "3": 1224,
+      "4": 1201,
+      "5": 1200,
+      "6": 1200,
+      "7": 1200
+    }
+  }
+}

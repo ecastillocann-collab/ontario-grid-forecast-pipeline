@@ -148,7 +148,7 @@ table _Measures
 		displayFolder: Anomalies
 		lineageTag: 30000000-0000-4000-8000-000000000018
 
-	/// Overall 12-month walk-forward MAPE for the Weather-Aware HistGradientBoosting model.
+	/// Overall 12-month walk-forward MAPE for the Weather-Aware HistGradientBoosting model. Observed weather (upper bound).
 	measure 'Model MAPE %' =
 			VAR _Val =
 			    CALCULATE(
@@ -180,7 +180,7 @@ table _Measures
 		displayFolder: Model Accuracy
 		lineageTag: 30000000-0000-4000-8000-000000000020
 
-	/// Overall 12-month walk-forward Weighted Absolute Percentage Error (WAPE) for HistGradientBoosting.
+	/// Overall 12-month walk-forward Weighted Absolute Percentage Error (WAPE) for HistGradientBoosting. Observed weather (upper bound).
 	measure 'Model WAPE %' =
 			VAR _Val =
 			    CALCULATE(
@@ -196,7 +196,7 @@ table _Measures
 		displayFolder: Model Accuracy
 		lineageTag: 30000000-0000-4000-8000-000000000021
 
-	/// Overall 12-month walk-forward Root Mean Squared Error (MW) for HistGradientBoosting.
+	/// Overall 12-month walk-forward Root Mean Squared Error (MW) for HistGradientBoosting. Observed weather (upper bound).
 	measure 'Model RMSE MW' =
 			CALCULATE(
 			    AVERAGE(fact_backtest_summary[rmse_mw]),
@@ -209,13 +209,13 @@ table _Measures
 		displayFolder: Model Accuracy
 		lineageTag: 30000000-0000-4000-8000-000000000022
 
-	/// Relative MAPE reduction of HistGradientBoosting vs SeasonalNaive_168h (negative = lower error).
+	/// Relative MAPE reduction of HistGradientBoosting vs SeasonalNaive_168h (negative = lower error). Observed weather (upper bound).
 	measure 'MAPE Improvement %' = DIVIDE([Model MAPE %] - [Baseline MAPE %], [Baseline MAPE %])
 		formatString: +0.0%;-0.0%;0.0%
 		displayFolder: Model Accuracy
 		lineageTag: 30000000-0000-4000-8000-000000000023
 
-	/// Relative On-Peak MAPE reduction of HistGradientBoosting vs SeasonalNaive_168h.
+	/// Relative On-Peak MAPE reduction of HistGradientBoosting vs SeasonalNaive_168h. Observed weather (upper bound).
 	measure 'On-Peak MAPE Improvement %' =
 			VAR _ML =
 			    CALCULATE(
