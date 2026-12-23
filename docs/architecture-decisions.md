@@ -47,7 +47,7 @@ The medallion layout (Bronze raw snapshots, Silver validated and feature-enginee
 
 **Model.** `sklearn.ensemble.HistGradientBoostingRegressor` with `max_iter=350`, `learning_rate=0.05`, `max_leaf_nodes=63`, `min_samples_leaf=20`, `l2_regularization=1.0`, and `random_state=42` (`forecast.py`). The fixed seed keeps reruns reproducible.
 
-**Features (25, all known at a 7-day horizon).**
+**Features (25; calendar and demand-history features are known at a 7-day horizon, weather features are not).**
 - Calendar: hour, day of week, month, day of year, weekend flag, Ontario statutory holiday flag, and flags for the day before and after a holiday.
 - Cyclical encodings: sine and cosine of hour and day of year.
 - Weather: temperature, apparent temperature, relative humidity, wind speed, heating and cooling degree days (base 18 °C) and their squares, 24-hour rolling mean temperature, and 24-hour lagged temperature.
@@ -55,7 +55,7 @@ The medallion layout (Bronze raw snapshots, Silver validated and feature-enginee
 
 Silver also computes `lag_24h` and a 24-hour rolling demand mean, but neither is in the model's feature list. At a 7-day horizon those values are not yet observed for most of the forecast window, so leaving them out avoids leakage.
 
-**Evaluation.** A 12-month expanding-window walk-forward backtest: for each month from `2026-01` to `2026-12`, the model trains only on earlier months and predicts that month. That gives 8,473 out-of-sample hours.
+**Evaluation.** A 12-month expanding-window walk-forward backtest: for each month from `2026-01` to `2026-12`, the model trains only on earlier months and predicts that month. That gives 8,473 out-of-sample hours. The backtest uses observed weather for the predicted month (Open-Meteo archive, with gaps filled from recent past values in the Open-Meteo forecast API), so its metrics are an upper bound on live accuracy. The live 7-day forecast uses Open-Meteo forecast weather, which carries its own error.
 
 | Slice | HistGradientBoosting MAPE | Seasonal Naive (168h) MAPE | Change |
 |---|---:|---:|---:|
@@ -115,6 +115,6 @@ On the verified run, `silver_rejects` holds 24 rows, all `missing_hour_gap`, spr
 | Compute | DuckDB in-process on a GitHub Actions runner | 43.5k rows, one daily batch, full job about 1.5 minutes |
 | Storage | Parquet for Silver, DuckDB plus CSV for Gold | Columnar local files, direct Power BI CSV import |
 | Scheduling | Daily GitHub Actions cron plus manual dispatch | No always-on infrastructure |
-| Model | HistGradientBoostingRegressor, 25 horizon-safe features | 3.56% vs 6.57% MAPE, fast CPU training, auditable features |
+| Model | HistGradientBoostingRegressor, 25 features (calendar and demand lags known 7 days ahead; weather observed in the backtest, forecast in live runs) | 3.56% vs 6.57% MAPE, fast CPU training, auditable features |
 | Evaluation | 12-month walk-forward backtest | Out-of-sample results by month, season, and TOU period |
 | Data quality | SHA-256 manifest, `silver_rejects` quarantine, 9 Gold checks, pytest gate in CI | Bad or missing data is recorded and surfaced, not silently absorbed |

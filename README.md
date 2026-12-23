@@ -59,13 +59,15 @@ flowchart LR
 
 ## Verified Walk-Forward Backtest Results
 
-12-month expanding-window walk-forward evaluation (`2026-01` through `2026-12`, `8,473` hourly rows). All features are strictly available at a 7-day forecast horizon (calendar, Ontario statutory holidays, HDD/CDD & weather, and 7-day/14-day demand lags).
+12-month expanding-window walk-forward evaluation (`2026-01` through `2026-12`, `8,473` hourly rows). Calendar features, Ontario statutory holidays, and the 7-day/14-day demand lags are all available at a 7-day forecast horizon. The weather features (including HDD/CDD) are not: the backtest uses observed weather, mainly from the Open-Meteo archive, while the live 7-day forecast uses Open-Meteo forecast weather.
 
 | Model | MAPE (%) | WAPE (%) | RMSE (MW) | On-Peak MAPE (%) |
 |---|---:|---:|---:|---:|
 | **HistGradientBoosting (Weather-Aware)** | **3.56%** | **3.58%** | **753.05** | **3.83%** |
 | SeasonalNaive_168h (Same Hour, Prior Week) | 6.57% | 6.64% | 1,495.86 | 7.78% |
 | **Relative Improvement** | **-45.8%** | **-46.0%** | **-49.7%** | **-50.8%** |
+
+**Note:** Because the backtest uses observed weather, these metrics are an upper bound on live accuracy. Live forecasts use Open-Meteo forecast weather, which carries its own error.
 
 ## Weather-Adjusted Anomaly Detection
 
@@ -96,7 +98,7 @@ The backtest gains are model metrics. Here is what they mean for the decisions a
 
 - **Tighter reserve and commitment planning.** Across 8,473 out-of-sample hours, RMSE fell from 1,495.86 MW to 753.05 MW (-49.7%). A typical forecast miss of roughly half the size leaves less uncertainty to cover with operating reserve or last-minute supply adjustments.
 - **Better forecasts in the hours that cost the most to get wrong.** During On-Peak hours (IESO hours 12–17), MAPE fell from 7.78% to 3.83% (-50.8%). On-peak errors drive decisions about committing peaking resources and scheduling imports or exports, so accuracy matters most in exactly this window.
-- **Stronger summer peak readiness.** Summer MAPE fell from 9.60% to 3.94% (-59.0%), the largest seasonal improvement. Summer peaks are driven by cooling load, which a prior-week baseline cannot anticipate when temperatures shift. The model's weather features use the forecast temperature directly.
+- **Stronger summer peak readiness.** Summer MAPE fell from 9.60% to 3.94% (-59.0%), the largest seasonal improvement. Summer peaks are driven by cooling load, which a prior-week baseline cannot anticipate when temperatures shift. The model uses temperature directly: observed values in the backtest, and Open-Meteo forecast values in the live forecast.
 - **A forecast range, not just a point.** Each of the 168 forecast hours carries a calibrated 90% interval based on walk-forward residuals for that hour of day (average band width about 1,998 MW). Planners can size contingency against the upper band instead of the point forecast alone.
 - **A baseline on every row.** `fact_forecast_7d` stores the 168-hour Seasonal Naive value beside each forecast, so reviewers can see where the model departs from "same hour last week" (average delta -1,579 MW, -8.9%, over the published week).
 
@@ -118,7 +120,7 @@ The short version of the design choices. The full reasoning, with file and run r
 
 - **DuckDB + Parquet + GitHub Actions, not Spark or an always-on warehouse.** The dataset is 43,536 hourly rows refreshed once a day. On the two successful GitHub Actions runs, the pipeline step took 52–56 seconds and the full job, including dependency install and tests, took 86–91 seconds. An in-process engine on a runner that exists only during the job avoids cluster start-up and idle capacity. The repository is public, and GitHub does not bill standard-runner minutes for public repositories.
 - **When to migrate.** Revisit Spark, Fabric, or a served warehouse if granularity or volume outgrows one machine, many consumers need concurrent access, the organization standardizes on a governed platform, or the workload becomes streaming. The Bronze/Silver/Gold layout matches lakehouse medallion designs, so a migration would move layers rather than redesign them.
-- **HistGradientBoosting over a naive baseline, and over deep learning for now.** With 25 features that are all known 7 days ahead, the model reached 3.56% MAPE against 6.57% for Seasonal Naive. It trains quickly on a CPU runner, uses a fixed seed, and keeps an explicit, auditable feature set. No deep learning model was benchmarked here; one would need to beat 3.56% by enough to justify the added complexity. The model beat the baseline in 11 of 12 backtest months; in December 2026 it scored 3.60% against 3.48%.
+- **HistGradientBoosting over a naive baseline, and over deep learning for now.** With 25 features, the model reached 3.56% MAPE in the backtest against 6.57% for Seasonal Naive. The calendar and demand-lag features are known 7 days ahead; the weather features in the backtest are observed values, so live error is likely to be higher. It trains quickly on a CPU runner, uses a fixed seed, and keeps an explicit, auditable feature set. No deep learning model was benchmarked here; one would need to beat 3.56% by enough to justify the added complexity. The model beat the baseline in 11 of 12 backtest months; in December 2026 it scored 3.60% against 3.48%.
 - **Guards against silent drift.** Bronze records a SHA-256 manifest of every source file. Silver quarantines invalid or missing hours in `silver_rejects` (24 missing-hour gaps on the verified run) instead of dropping them. Silver and Gold tables are rebuilt with `CREATE OR REPLACE`, so reruns do not duplicate rows. Gold publishes 9 quality checks, and the `pytest` step that follows in the daily workflow fails the run if any check fails.
 
 ## Local Run & Verification
