@@ -48,7 +48,7 @@ def quoted_string_problem(value: str) -> str | None:
             if i + 1 < len(inner) and inner[i + 1] == '"':
                 i += 2
                 continue
-            fixed = '"' + inner.replace('"', '""') + '"'
+            fixed = '"' + v.replace('"', '""') + '"'
             return (f"un-escaped quote marker at position {i + 1} of {v!r}; "
                     f"write {fixed} instead")
         i += 1
@@ -65,9 +65,12 @@ def check_file(path: Path) -> list[str]:
             continue
         ind = indent_of(line)
         if expr_indent is not None:
-            if ind > expr_indent:
+            # The body is two levels below its declaration; one level below are the
+            # declaration's own properties (formatString, lineageTag, ...), which must be checked.
+            if ind > expr_indent + 4:
                 continue
-            expr_indent = None
+            if ind <= expr_indent:
+                expr_indent = None
         if stripped.startswith("///"):
             continue
         p = PROPERTY.match(line)
