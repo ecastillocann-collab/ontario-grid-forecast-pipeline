@@ -56,9 +56,10 @@ ANOMALY_SEVERE_Z_THRESHOLD = 3.5
 # Walk-forward backtest parameters
 BACKTEST_MONTHS = 12
 MODEL_NAME_ML = "HistGradientBoosting"  # observed weather (upper bound)
-MODEL_NAME_ML_FORECAST_WX = "HistGradientBoosting_ForecastWeather"  # archived forecast weather (realistic)
-MODEL_NAME_ML_LIVE_LIKE = "HistGradientBoosting_ForecastWeather_7dOrigin"  # same, 7-day rolling origin
+MODEL_NAME_ML_FORECAST_WX = "HistGradientBoosting_ForecastWeather"  # archived forecast weather, day-of-month leads (sensitivity check)
+MODEL_NAME_ML_LIVE_LIKE = "HistGradientBoosting_ForecastWeather_7dOrigin"  # archived forecast weather (realistic), 7-day rolling origin
 MODEL_NAME_BASELINE = "SeasonalNaive_168h"
+MODEL_NAME_HEADLINE = MODEL_NAME_ML_LIVE_LIKE  # the run quoted as the project's accuracy; first in fact_backtest_summary
 
 # Ontario TOU-aligned hour peak periods (IESO Hour 1..24)
 # Hour 1 = 00:00-01:00 ... Hour 24 = 23:00-24:00

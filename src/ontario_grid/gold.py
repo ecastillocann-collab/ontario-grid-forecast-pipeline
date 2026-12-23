@@ -10,6 +10,7 @@ import pandas as pd
 from ontario_grid.config import (
     ANOMALY_Z_THRESHOLD,
     MODEL_NAME_BASELINE,
+    MODEL_NAME_HEADLINE,
     MODEL_NAME_ML,
     MODEL_NAME_ML_FORECAST_WX,
     PipelinePaths,
@@ -135,12 +136,15 @@ def run_gold_layer(
 
     # 3. Build fact_pipeline_checks
     ml_all = fact_backtest_summary[
-        (fact_backtest_summary["eval_month"] == "ALL") & (fact_backtest_summary["model_name"] == MODEL_NAME_ML)
+        (fact_backtest_summary["eval_month"] == "ALL") & (fact_backtest_summary["model_name"] == MODEL_NAME_HEADLINE)
     ].iloc[0]
     base_all = fact_backtest_summary[
         (fact_backtest_summary["eval_month"] == "ALL") & (fact_backtest_summary["model_name"] == MODEL_NAME_BASELINE)
     ].iloc[0]
 
+    obs_all = fact_backtest_summary[
+        (fact_backtest_summary["eval_month"] == "ALL") & (fact_backtest_summary["model_name"] == MODEL_NAME_ML)
+    ].iloc[0]
     fw_all = fact_backtest_summary[
         (fact_backtest_summary["eval_month"] == "ALL")
         & (fact_backtest_summary["model_name"] == MODEL_NAME_ML_FORECAST_WX)
@@ -167,7 +171,7 @@ def run_gold_layer(
         ("gold", "fact_hourly_load_row_count", "PASS" if len(fact_hourly_load) >= 35000 else "FAIL", float(len(fact_hourly_load)), f"Hourly demand rows from {min_d.isoformat()} to {pd.to_datetime(enriched_load_df['date']).max().date().isoformat()}"),
         ("gold", "fact_hourly_load_pk_unique", "PASS" if dup_pk == 0 else "FAIL", float(dup_pk), "Zero duplicate (date_key, hour_num) primary keys"),
         ("gold", "fact_hourly_load_no_null_core", "PASS" if (null_demand == 0 and null_temp == 0) else "FAIL", float(null_demand + null_temp), "Zero nulls in ontario_demand_mw and temp_c"),
-        ("forecast", "backtest_beats_seasonal_naive", "PASS" if beats_baseline else "FAIL", round(float(base_all["mape"]) - float(ml_all["mape"]), 4), f"ML MAPE {ml_all['mape']:.2f}% on observed weather (upper bound) vs SeasonalNaive {base_all['mape']:.2f}%; {fw_all['mape']:.2f}% on archived forecast weather"),
+        ("forecast", "backtest_beats_seasonal_naive", "PASS" if beats_baseline else "FAIL", round(float(base_all["mape"]) - float(ml_all["mape"]), 4), f"ML MAPE {ml_all['mape']:.2f}% on archived forecast weather, 7-day rolling origin (headline) vs SeasonalNaive {base_all['mape']:.2f}%; {fw_all['mape']:.2f}% day-of-month leads (sensitivity check); {obs_all['mape']:.2f}% observed weather (upper bound)"),
         ("forecast", "forecast_7d_row_count", "PASS" if len(fact_forecast_7d) == 168 else "FAIL", float(len(fact_forecast_7d)), "168 hourly rows for 7-day forward horizon"),
         ("forecast", "forecast_90pct_interval_ordered", "PASS" if interval_valid else "FAIL", 1.0 if interval_valid else 0.0, "lower_90_mw <= forecast_mw <= upper_90_mw"),
         ("anomaly", "weather_adjusted_anomalies_detected", "PASS" if anomaly_count > 0 else "FAIL", float(anomaly_count), f"Hours with |residual_zscore| >= {ANOMALY_Z_THRESHOLD}"),

@@ -16,6 +16,7 @@ from ontario_grid.config import (
     BACKTEST_MONTHS,
     DEGREE_DAY_BASE_C,
     MODEL_NAME_BASELINE,
+    MODEL_NAME_HEADLINE,
     MODEL_NAME_ML,
     MODEL_NAME_ML_FORECAST_WX,
     MODEL_NAME_ML_LIVE_LIKE,
@@ -205,7 +206,7 @@ def _months_beating_baseline(summary: pd.DataFrame) -> dict[str, dict[str, Any]]
         index="eval_month", columns="model_name", values="mape"
     )
     out: dict[str, dict[str, Any]] = {}
-    for name in (MODEL_NAME_ML, MODEL_NAME_ML_FORECAST_WX, MODEL_NAME_ML_LIVE_LIKE):
+    for name in (MODEL_NAME_HEADLINE, MODEL_NAME_ML_FORECAST_WX, MODEL_NAME_ML):
         wins = monthly[name] < monthly[MODEL_NAME_BASELINE]
         out[name] = {"won": int(wins.sum()), "of": int(len(wins)), "lost_months": wins.index[~wins].tolist()}
     return out
@@ -303,10 +304,10 @@ def run_forecast_and_anomalies(
     fact_backtest_summary = _summarize_backtest(
         bt_df,
         {
-            MODEL_NAME_ML: "pred_ml",
+            MODEL_NAME_ML_LIVE_LIKE: "pred_ml_live",  # headline, so its rows come first
             MODEL_NAME_BASELINE: "pred_baseline",
             MODEL_NAME_ML_FORECAST_WX: "pred_ml_fw",
-            MODEL_NAME_ML_LIVE_LIKE: "pred_ml_live",
+            MODEL_NAME_ML: "pred_ml",
         },
     )
 
@@ -361,10 +362,11 @@ def run_forecast_and_anomalies(
     pull_keys = pd.MultiIndex.from_frame(previous_runs[["date", "hour_num"]])
     live_lead = rolling_origin_lead(bt_df["date"], first_target_day)
     backtest_report = {
+        "headline_model": MODEL_NAME_HEADLINE,
         "scored_rows": int(len(bt_df)),
         "months_beating_baseline_mape": _months_beating_baseline(fact_backtest_summary),
         "interval_90pct": {
-            "live_forecast_calibration": "forecast-weather backtest residuals",
+            "live_forecast_calibration": "forecast-weather backtest residuals (day-of-month leads)",
             "avg_width_mw": {
                 "observed_calibrated": round(float((q_obs["hi"] - q_obs["lo"]).mean()), 2),
                 "forecast_weather_calibrated": round(float((q_fw["hi"] - q_fw["lo"]).mean()), 2),
@@ -489,7 +491,7 @@ def run_forecast_and_anomalies(
 
     # Extract overall metrics for reporting
     ml_all = fact_backtest_summary[
-        (fact_backtest_summary["eval_month"] == "ALL") & (fact_backtest_summary["model_name"] == MODEL_NAME_ML)
+        (fact_backtest_summary["eval_month"] == "ALL") & (fact_backtest_summary["model_name"] == MODEL_NAME_HEADLINE)
     ].iloc[0].to_dict()
     base_all = fact_backtest_summary[
         (fact_backtest_summary["eval_month"] == "ALL") & (fact_backtest_summary["model_name"] == MODEL_NAME_BASELINE)

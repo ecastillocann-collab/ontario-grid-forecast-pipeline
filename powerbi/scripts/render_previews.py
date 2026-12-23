@@ -19,6 +19,9 @@ GOLD_DIR = os.path.join(BASE_DIR, "data", "gold")
 OUT_DIR = os.path.join(BASE_DIR, "docs", "images")
 os.makedirs(OUT_DIR, exist_ok=True)
 
+# Same value as MODEL_NAME_HEADLINE in src/ontario_grid/config.py: archived forecast weather, 7-day rolling origin
+HEADLINE_MODEL = "HistGradientBoosting_ForecastWeather_7dOrigin"
+
 
 def load_csv(name):
     with open(os.path.join(GOLD_DIR, name), newline="", encoding="utf-8") as f:
@@ -401,7 +404,7 @@ def build_page1(hourly, fc, bt, dim_hour, checks):
     fc_vs_bl_pct = fc_vs_bl / bl_avg * 100.0
     bw_avg = statistics.mean(float(r["upper_90_mw"]) - float(r["lower_90_mw"]) for r in fc)
 
-    all_ml = [r for r in bt if r["eval_month"] == "ALL" and r["model_name"] == "HistGradientBoosting"][0]
+    all_ml = [r for r in bt if r["eval_month"] == "ALL" and r["model_name"] == HEADLINE_MODEL][0]
     all_bl = [r for r in bt if r["eval_month"] == "ALL" and r["model_name"] == "SeasonalNaive_168h"][0]
     ml_mape = float(all_ml["mape"])
     bl_mape = float(all_bl["mape"])
@@ -636,7 +639,7 @@ def build_page1(hourly, fc, bt, dim_hour, checks):
           <span class="pill pill-teal">{imp_mape:+.1f}% vs baseline</span>
         </div>
         <div class="kpi-val">{ml_mape:.2f}%</div>
-        <div class="kpi-sub">vs Seasonal Naive <strong>{bl_mape:.2f}%</strong> &middot; On-Peak <strong>{imp_peak:+.1f}%</strong></div>
+        <div class="kpi-sub">Forecast weather, 7-day origin &middot; Naive <strong>{bl_mape:.2f}%</strong> &middot; On-Peak <strong>{imp_peak:+.1f}%</strong></div>
       </div>
 
       <div class="card kpi-card">
@@ -954,7 +957,7 @@ def build_page2(hourly):
 # PAGE 3: Model Accuracy & Backtest Audit
 # ---------------------------------------------------------------------------
 def build_page3(bt, checks):
-    all_ml = [r for r in bt if r["eval_month"] == "ALL" and r["model_name"] == "HistGradientBoosting"][0]
+    all_ml = [r for r in bt if r["eval_month"] == "ALL" and r["model_name"] == HEADLINE_MODEL][0]
     all_bl = [r for r in bt if r["eval_month"] == "ALL" and r["model_name"] == "SeasonalNaive_168h"][0]
     ml_mape, bl_mape = float(all_ml["mape"]), float(all_bl["mape"])
     ml_wape, bl_wape = float(all_ml["wape"]), float(all_bl["wape"])
@@ -968,9 +971,13 @@ def build_page3(bt, checks):
     months = sorted(set(r["eval_month"] for r in bt if r["eval_month"] != "ALL"))
     m_data = []
     for m in months:
-        r_ml = [r for r in bt if r["eval_month"] == m and r["hour_group"] == "All Hours" and r["model_name"] == "HistGradientBoosting"][0]
+        r_ml = [r for r in bt if r["eval_month"] == m and r["hour_group"] == "All Hours" and r["model_name"] == HEADLINE_MODEL][0]
         r_bl = [r for r in bt if r["eval_month"] == m and r["hour_group"] == "All Hours" and r["model_name"] == "SeasonalNaive_168h"][0]
         m_data.append((m, r_ml["season"], float(r_ml["mape"]), float(r_bl["mape"]), int(r_ml["row_count"])))
+
+    months_won = sum(1 for _, _, v_ml, v_bl, _ in m_data if v_ml < v_bl)
+    summer = [(v_ml * n, v_bl * n) for _, season, v_ml, v_bl, n in m_data if season == "Summer"]
+    summer_cut = (1.0 - sum(a for a, _ in summer) / sum(b for _, b in summer)) * 100.0
 
     # --- SVG 1: 12-Month Grouped Bar Chart ---
     W, H = 1816, 306
@@ -989,7 +996,7 @@ def build_page3(bt, checks):
     # Subtle summer highlight backdrop (Jun, Jul, Aug -> indices 5, 6, 7)
     slot = pw / 12.0
     svg1.append(f'<rect x="{ml + 5*slot + 4:.1f}" y="{mt}" width="{3*slot - 8:.1f}" height="{ph}" rx="6" fill="#FEF3C7" fill-opacity="0.35"/>')
-    svg1.append(f'<text x="{ml + 6.5*slot:.1f}" y="{mt + 16}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#B45309">SUMMER COOLING PEAKS: ML CUTS ERROR BY 59%</text>')
+    svg1.append(f'<text x="{ml + 6.5*slot:.1f}" y="{mt + 16}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#B45309">SUMMER COOLING PEAKS: ML CUTS ERROR BY {summer_cut:.0f}%</text>')
 
     month_names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec*"]
     bar_w = slot * 0.30
@@ -1015,13 +1022,13 @@ def build_page3(bt, checks):
 
     pp_rows = []
     for hg in ["On-Peak", "Mid-Peak", "Off-Peak"]:
-        m_v = weighted_mape(lambda r, h=hg: r["hour_group"] == h, "HistGradientBoosting")
+        m_v = weighted_mape(lambda r, h=hg: r["hour_group"] == h, HEADLINE_MODEL)
         b_v = weighted_mape(lambda r, h=hg: r["hour_group"] == h, "SeasonalNaive_168h")
         pp_rows.append((hg, m_v, b_v, (m_v - b_v) / b_v * 100.0))
 
     seas_rows = []
     for s in ["Summer", "Spring", "Fall", "Winter"]:
-        m_v = weighted_mape(lambda r, ss=s: r["hour_group"] == "All Hours" and r["season"] == ss, "HistGradientBoosting")
+        m_v = weighted_mape(lambda r, ss=s: r["hour_group"] == "All Hours" and r["season"] == ss, HEADLINE_MODEL)
         b_v = weighted_mape(lambda r, ss=s: r["hour_group"] == "All Hours" and r["season"] == ss, "SeasonalNaive_168h")
         seas_rows.append((s, m_v, b_v, (m_v - b_v) / b_v * 100.0))
 
@@ -1082,7 +1089,7 @@ def build_page3(bt, checks):
           <span class="pill pill-teal">{imp_mape:+.1f}% vs baseline</span>
         </div>
         <div class="kpi-val">{ml_mape:.2f}%</div>
-        <div class="kpi-sub">WAPE <strong>{ml_wape:.2f}%</strong> &middot; RMSE <strong>{ml_rmse:,.0f} MW</strong> (8,473 hrs)</div>
+        <div class="kpi-sub">WAPE <strong>{ml_wape:.2f}%</strong> &middot; RMSE <strong>{ml_rmse:,.0f} MW</strong> &middot; Forecast weather, 7-day origin</div>
       </div>
 
       <div class="card kpi-card">
@@ -1120,7 +1127,7 @@ def build_page3(bt, checks):
       <div class="card-head">
         <div>
           <div class="card-title">Walk-Forward 12-Month Monthly MAPE Comparison (2026 Out-of-Sample)</div>
-          <div class="card-sub">Expanding-window monthly evaluation: Weather-Aware HistGradientBoosting beats 168h Seasonal Naive in 11 of 12 months (*Dec partial: 457 hrs)</div>
+          <div class="card-sub">Archived forecast weather (realistic), 7-day rolling origin, 8,473 hours: HistGradientBoosting beats 168h Seasonal Naive in {months_won} of {len(m_data)} months (*Dec partial: 457 hrs)</div>
         </div>
         <div class="legend">
           <div class="leg-item"><span class="leg-box" style="background:#0D9488"></span>HistGradientBoosting (ML)</div>
@@ -1135,7 +1142,7 @@ def build_page3(bt, checks):
         <div class="card-head" style="margin-bottom:4px;">
           <div>
             <div class="card-title">Accuracy Breakdown by Peak Period &amp; Season</div>
-            <div class="card-sub">Row-weighted walk-forward MAPE (%) across Ontario TOU periods and seasons</div>
+            <div class="card-sub">Row-weighted MAPE (%) on archived forecast weather, 7-day rolling origin</div>
           </div>
           <div class="legend">
             <div class="leg-item"><span class="leg-box" style="background:#0D9488"></span>ML</div>
@@ -1153,7 +1160,7 @@ def build_page3(bt, checks):
         <div class="card-head" style="margin-bottom:6px;">
           <div>
             <div class="card-title">Pipeline Data-Quality &amp; Control Scorecard</div>
-            <div class="card-sub">Live automated gates from <span class="mono">fact_pipeline_checks.csv</span> &middot; Run 2026-12-21</div>
+            <div class="card-sub">Live automated gates from <span class="mono">fact_pipeline_checks.csv</span> &middot; Run {checks[0]["run_ts"][:10]}</div>
           </div>
           <span class="pill pill-green">9 / 9 PASS</span>
         </div>

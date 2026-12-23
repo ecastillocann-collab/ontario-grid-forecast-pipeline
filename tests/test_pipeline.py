@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import duckdb
@@ -16,10 +17,12 @@ from ontario_grid.config import (
     GOLD_DIR,
     MANIFEST_PATH,
     MODEL_NAME_BASELINE,
+    MODEL_NAME_HEADLINE,
     MODEL_NAME_ML,
     MODEL_NAME_ML_FORECAST_WX,
     MODEL_NAME_ML_LIVE_LIKE,
     PREVIOUS_RUNS_FILE,
+    PROJECT_ROOT,
     PipelinePaths,
 )
 from ontario_grid.forecast_weather import (
@@ -143,9 +146,10 @@ def test_fact_hourly_load_pk_nulls_and_star_integrity() -> None:
     assert set(load["hour_num"]).issubset(set(dim_hour["hour_num"]))
 
 
-def test_backtest_beats_seasonal_naive_baseline() -> None:
+@pytest.mark.parametrize("name", [MODEL_NAME_HEADLINE, MODEL_NAME_ML_FORECAST_WX, MODEL_NAME_ML])
+def test_backtest_beats_seasonal_naive_baseline(name: str) -> None:
     bt = pd.read_csv(GOLD_DIR / "fact_backtest_summary.csv")
-    ml = bt[(bt["eval_month"] == "ALL") & (bt["model_name"] == MODEL_NAME_ML)].iloc[0]
+    ml = bt[(bt["eval_month"] == "ALL") & (bt["model_name"] == name)].iloc[0]
     base = bt[(bt["eval_month"] == "ALL") & (bt["model_name"] == MODEL_NAME_BASELINE)].iloc[0]
 
     assert ml["mape"] < base["mape"], f"ML MAPE ({ml['mape']}) did not beat baseline ({base['mape']})"
@@ -220,6 +224,7 @@ def test_forecast_7d_baseline_populated_from_prior_week() -> None:
 
 
 REPORT_PATH = GOLD_DIR / "realistic_backtest_report.json"
+PUBLISHED_SCORED_ROWS = 8473
 
 
 def _all_rows() -> pd.DataFrame:
@@ -239,6 +244,45 @@ def test_previous_runs_cache_matches_manifest_and_is_not_refetched(monkeypatch: 
 
     monkeypatch.setattr("ontario_grid.bronze._http_get_with_retry", _no_network)
     assert ingest_previous_runs(PipelinePaths(), manifest)["status"] == "cached"
+
+
+def test_headline_is_first_and_named_consistently() -> None:
+    bt = pd.read_csv(GOLD_DIR / "fact_backtest_summary.csv")
+    assert list(bt.columns) == EXPECTED_SCHEMAS["fact_backtest_summary"]
+    assert MODEL_NAME_HEADLINE == MODEL_NAME_ML_LIVE_LIKE
+    assert bt.loc[0, "model_name"] == MODEL_NAME_HEADLINE and bt.loc[0, "eval_month"] == "ALL"
+    assert set(bt["model_name"]) == {
+        MODEL_NAME_HEADLINE,
+        MODEL_NAME_BASELINE,
+        MODEL_NAME_ML_FORECAST_WX,
+        MODEL_NAME_ML,
+    }
+
+    report = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
+    assert report["headline_model"] == MODEL_NAME_HEADLINE
+
+    # The Power BI accuracy measures must read the headline rows
+    for path in (
+        PROJECT_ROOT / "powerbi" / "Measures.dax",
+        PROJECT_ROOT / "powerbi/OntarioGridForecast.SemanticModel/definition/tables/_Measures.tmdl",
+    ):
+        names = re.findall(r'\[model_name\] = "([^"]+)"', path.read_text(encoding="utf-8"))
+        assert set(names) == {MODEL_NAME_HEADLINE, MODEL_NAME_BASELINE}
+
+
+def test_headline_metrics_match_published_figures() -> None:
+    headline = _all_rows().loc[MODEL_NAME_HEADLINE]
+    # The published figures describe this snapshot; the daily refresh scores newer hours
+    if headline["row_count"] != PUBLISHED_SCORED_ROWS:
+        pytest.skip(f"Gold has {headline['row_count']} scored rows, not the published {PUBLISHED_SCORED_ROWS}")
+    assert round(headline["mape"], 2) == 4.50
+    assert round(headline["wape"], 2) == 4.61
+    assert round(headline["rmse_mw"], 2) == 1060.86
+    assert round(headline["peak_mape"], 2) == 5.01
+
+    report = json.loads(REPORT_PATH.read_text(encoding="utf-8"))
+    won = report["months_beating_baseline_mape"][MODEL_NAME_HEADLINE]
+    assert (won["won"], won["of"]) == (11, 12)
 
 
 def test_realistic_backtest_rows_are_paired_with_observed_run() -> None:

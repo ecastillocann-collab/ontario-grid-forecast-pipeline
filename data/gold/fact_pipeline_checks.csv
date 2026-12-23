@@ -1,10 +1,10 @@
 run_ts,layer,check_name,status,metric_value,notes
-2026-12-23T08:15:27Z,bronze,manifest_files_present,PASS,12.0,Bronze IESO + Open-Meteo files tracked in SHA-256 manifest
-2026-12-23T08:15:27Z,silver,quarantine_reject_count,PASS,24.0,Rows quarantined in silver_rejects by DQ gate
-2026-12-23T08:15:27Z,gold,fact_hourly_load_row_count,PASS,43536.0,Hourly demand rows from 2022-01-01 to 2026-12-20
-2026-12-23T08:15:27Z,gold,fact_hourly_load_pk_unique,PASS,0.0,"Zero duplicate (date_key, hour_num) primary keys"
-2026-12-23T08:15:27Z,gold,fact_hourly_load_no_null_core,PASS,0.0,Zero nulls in ontario_demand_mw and temp_c
-2026-12-23T08:15:27Z,forecast,backtest_beats_seasonal_naive,PASS,3.0096,ML MAPE 3.56% on observed weather (upper bound) vs SeasonalNaive 6.57%; 4.68% on archived forecast weather
-2026-12-23T08:15:27Z,forecast,forecast_7d_row_count,PASS,168.0,168 hourly rows for 7-day forward horizon
-2026-12-23T08:15:27Z,forecast,forecast_90pct_interval_ordered,PASS,1.0,lower_90_mw <= forecast_mw <= upper_90_mw
-2026-12-23T08:15:27Z,anomaly,weather_adjusted_anomalies_detected,PASS,1134.0,Hours with |residual_zscore| >= 2.5
+2026-12-23T08:27:50Z,bronze,manifest_files_present,PASS,12.0,Bronze IESO + Open-Meteo files tracked in SHA-256 manifest
+2026-12-23T08:27:50Z,silver,quarantine_reject_count,PASS,24.0,Rows quarantined in silver_rejects by DQ gate
+2026-12-23T08:27:50Z,gold,fact_hourly_load_row_count,PASS,43536.0,Hourly demand rows from 2022-01-01 to 2026-12-20
+2026-12-23T08:27:50Z,gold,fact_hourly_load_pk_unique,PASS,0.0,"Zero duplicate (date_key, hour_num) primary keys"
+2026-12-23T08:27:50Z,gold,fact_hourly_load_no_null_core,PASS,0.0,Zero nulls in ontario_demand_mw and temp_c
+2026-12-23T08:27:50Z,forecast,backtest_beats_seasonal_naive,PASS,2.0711,"ML MAPE 4.50% on archived forecast weather, 7-day rolling origin (headline) vs SeasonalNaive 6.57%; 4.68% day-of-month leads (sensitivity check); 3.56% observed weather (upper bound)"
+2026-12-23T08:27:50Z,forecast,forecast_7d_row_count,PASS,168.0,168 hourly rows for 7-day forward horizon
+2026-12-23T08:27:50Z,forecast,forecast_90pct_interval_ordered,PASS,1.0,lower_90_mw <= forecast_mw <= upper_90_mw
+2026-12-23T08:27:50Z,anomaly,weather_adjusted_anomalies_detected,PASS,1134.0,Hours with |residual_zscore| >= 2.5

@@ -1,7 +1,8 @@
 {
+  "headline_model": "HistGradientBoosting_ForecastWeather_7dOrigin",
   "scored_rows": 8473,
   "months_beating_baseline_mape": {
-    "HistGradientBoosting": {
+    "HistGradientBoosting_ForecastWeather_7dOrigin": {
       "won": 11,
       "of": 12,
       "lost_months": [
@@ -16,7 +17,7 @@
         "2026-12"
       ]
     },
-    "HistGradientBoosting_ForecastWeather_7dOrigin": {
+    "HistGradientBoosting": {
       "won": 11,
       "of": 12,
       "lost_months": [
@@ -25,7 +26,7 @@
     }
   },
   "interval_90pct": {
-    "live_forecast_calibration": "forecast-weather backtest residuals",
+    "live_forecast_calibration": "forecast-weather backtest residuals (day-of-month leads)",
     "avg_width_mw": {
       "observed_calibrated": 1997.93,
       "forecast_weather_calibrated": 2816.26

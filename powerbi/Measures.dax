@@ -125,12 +125,12 @@
 // Display Folder: Model Accuracy
 // -----------------------------------------------------------------------------
 
-// Overall 12-month walk-forward MAPE for the Weather-Aware HistGradientBoosting model. Observed weather (upper bound).
+// Overall 12-month walk-forward MAPE for the Weather-Aware HistGradientBoosting model. Headline run: archived forecast weather (realistic), 7-day rolling origin.
 [Model MAPE %] :=
     VAR _Val =
         CALCULATE(
             AVERAGE(fact_backtest_summary[mape]),
-            fact_backtest_summary[model_name] = "HistGradientBoosting",
+            fact_backtest_summary[model_name] = "HistGradientBoosting_ForecastWeather_7dOrigin",
             fact_backtest_summary[eval_month] = "ALL",
             fact_backtest_summary[season] = "ALL",
             fact_backtest_summary[hour_group] = "ALL"
@@ -151,12 +151,12 @@
     RETURN
         DIVIDE(_Val, 100)
 
-// Overall 12-month walk-forward Weighted Absolute Percentage Error (WAPE) for HistGradientBoosting. Observed weather (upper bound).
+// Overall 12-month walk-forward Weighted Absolute Percentage Error (WAPE) for HistGradientBoosting. Headline run: archived forecast weather (realistic), 7-day rolling origin.
 [Model WAPE %] :=
     VAR _Val =
         CALCULATE(
             AVERAGE(fact_backtest_summary[wape]),
-            fact_backtest_summary[model_name] = "HistGradientBoosting",
+            fact_backtest_summary[model_name] = "HistGradientBoosting_ForecastWeather_7dOrigin",
             fact_backtest_summary[eval_month] = "ALL",
             fact_backtest_summary[season] = "ALL",
             fact_backtest_summary[hour_group] = "ALL"
@@ -164,26 +164,26 @@
     RETURN
         DIVIDE(_Val, 100)
 
-// Overall 12-month walk-forward Root Mean Squared Error (MW) for HistGradientBoosting. Observed weather (upper bound).
+// Overall 12-month walk-forward Root Mean Squared Error (MW) for HistGradientBoosting. Headline run: archived forecast weather (realistic), 7-day rolling origin.
 [Model RMSE MW] :=
     CALCULATE(
         AVERAGE(fact_backtest_summary[rmse_mw]),
-        fact_backtest_summary[model_name] = "HistGradientBoosting",
+        fact_backtest_summary[model_name] = "HistGradientBoosting_ForecastWeather_7dOrigin",
         fact_backtest_summary[eval_month] = "ALL",
         fact_backtest_summary[season] = "ALL",
         fact_backtest_summary[hour_group] = "ALL"
     )
 
-// Relative MAPE reduction of HistGradientBoosting vs SeasonalNaive_168h (negative = lower error). Observed weather (upper bound).
+// Relative MAPE reduction of HistGradientBoosting vs SeasonalNaive_168h (negative = lower error). Headline run: archived forecast weather (realistic), 7-day rolling origin.
 [MAPE Improvement %] :=
     DIVIDE([Model MAPE %] - [Baseline MAPE %], [Baseline MAPE %])
 
-// Relative On-Peak MAPE reduction of HistGradientBoosting vs SeasonalNaive_168h. Observed weather (upper bound).
+// Relative On-Peak MAPE reduction of HistGradientBoosting vs SeasonalNaive_168h. Headline run: archived forecast weather (realistic), 7-day rolling origin.
 [On-Peak MAPE Improvement %] :=
     VAR _ML =
         CALCULATE(
             AVERAGE(fact_backtest_summary[peak_mape]),
-            fact_backtest_summary[model_name] = "HistGradientBoosting",
+            fact_backtest_summary[model_name] = "HistGradientBoosting_ForecastWeather_7dOrigin",
             fact_backtest_summary[eval_month] = "ALL",
             fact_backtest_summary[season] = "ALL",
             fact_backtest_summary[hour_group] = "ALL"

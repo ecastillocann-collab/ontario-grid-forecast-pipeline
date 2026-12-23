@@ -7,7 +7,7 @@ Production-grade Python + DuckDB analytics engineering pipeline and Power BI (`P
 Built as a standards-compliant Power BI Project (`powerbi/OntarioGridForecast.pbip`) with TMDL semantic model definitions, a custom light architectural theme (`OntarioGridArchitectural.json`), and 28 explicit DAX measures across 5 display folders. All three preview pages below are rendered directly from the verified Gold CSVs (`1920x1080`).
 
 ### 1. Grid Operations & 7-Day Forecast
-14-day hourly actual demand transitioning into the 7-day weather-aware `HistGradientBoosting` forecast with a calibrated 90% prediction interval, 168-hour Seasonal Naive baseline comparison (`-1,579 MW` / `-8.9%` avg delta), U-shaped temperature sensitivity curve, and Ontario TOU 24-hour load profile. The image predates the forecast-weather recalibration: it shows the narrower interval (about 1,998 MW on average) and the observed-weather MAPE. The current interval averages about 2,816 MW.
+14-day hourly actual demand transitioning into the 7-day weather-aware `HistGradientBoosting` forecast with a calibrated 90% prediction interval, 168-hour Seasonal Naive baseline comparison (`-1,579 MW` / `-8.9%` avg delta), U-shaped temperature sensitivity curve, and Ontario TOU 24-hour load profile. The interval averages about 2,816 MW wide.
 
 ![Grid Operations & 7-Day Forecast](docs/images/01-grid-overview-forecast.png)
 
@@ -17,7 +17,7 @@ Weather-adjusted residual z-score timeline (`±2.5σ` threshold bands) isolating
 ![Peak Anomaly Monitor](docs/images/02-peak-anomaly-monitor.png)
 
 ### 3. Model Accuracy & Backtest Audit
-12-month expanding-window walk-forward evaluation (`8,473` out-of-sample hours in 2026) of `HistGradientBoosting` against the 168-hour Seasonal Naive baseline (`6.57%` MAPE). Scored on archived forecast weather, the model reaches `4.68%` MAPE (`-28.7%` against the baseline; `-32.2%` during On-Peak hours). The image, and the model accuracy measures in the report, show the observed weather (upper bound) run: `3.56%` MAPE. The page also has TOU/seasonal breakdowns and the `9 / 9 PASS` pipeline DQ scorecard.
+12-month expanding-window walk-forward evaluation (`8,473` out-of-sample hours in 2026) of `HistGradientBoosting` against the 168-hour Seasonal Naive baseline (`6.57%` MAPE). Scored on archived forecast weather (realistic) with a 7-day rolling origin, the model reaches `4.50%` MAPE (`-31.5%` against the baseline; `-35.6%` during On-Peak hours). The image and the model accuracy measures in the report show this headline run. The page also has TOU/seasonal breakdowns and the `9 / 9 PASS` pipeline DQ scorecard.
 
 ![Model Accuracy & Backtest Audit](docs/images/03-model-accuracy-audit.png)
 
@@ -60,34 +60,35 @@ flowchart LR
 
 ## Verified Walk-Forward Backtest Results
 
-12-month expanding-window walk-forward evaluation (`2026-01` through `2026-12`, `8,473` hourly rows). The headline result scores the model on the weather that was forecast at the time, because that is what the live forecast has to work with. Every row below covers the same 8,473 hours.
+12-month expanding-window walk-forward evaluation (`2026-01` through `2026-12`, `8,473` hourly rows). The headline result scores the model on the weather that was forecast at the time, 1 to 7 days ahead, because that is what the live forecast has to work with. Every row below covers the same 8,473 hours.
 
 | Model | Weather used for scoring | MAPE (%) | WAPE (%) | RMSE (MW) | On-Peak MAPE (%) | Months beating baseline |
 |---|---|---:|---:|---:|---:|---:|
-| **HistGradientBoosting (realistic)** | **Archived forecast weather, monthly backtest** | **4.68%** | **4.78%** | **1,066.47** | **5.28%** | **10 of 12** |
-| HistGradientBoosting (secondary view) | Archived forecast weather, 7-day rolling origin | 4.50% | 4.61% | 1,060.86 | 5.01% | 11 of 12 |
+| **HistGradientBoosting (headline)** | **Archived forecast weather (realistic), 7-day rolling origin** | **4.50%** | **4.61%** | **1,060.86** | **5.01%** | **11 of 12** |
+| HistGradientBoosting (sensitivity check) | Archived forecast weather, day-of-month leads | 4.68% | 4.78% | 1,066.47 | 5.28% | 10 of 12 |
 | HistGradientBoosting | Observed weather (upper bound) | 3.56% | 3.58% | 753.05 | 3.83% | 11 of 12 |
 | SeasonalNaive_168h (same hour, prior week) | None | 6.57% | 6.64% | 1,495.86 | 7.78% | n/a |
-| **Realistic vs Seasonal Naive** | | **-28.7%** | **-28.1%** | **-28.7%** | **-32.2%** | |
+| **Headline vs Seasonal Naive** | | **-31.5%** | **-30.6%** | **-29.1%** | **-35.6%** | |
 
-The observed-weather run assumes a perfect weather forecast, so live accuracy should not be expected to reach it. With forecast weather the model loses to the baseline in October (4.09% vs 3.94%) and December 2026 (4.10% vs 3.48%).
+The observed-weather run assumes a perfect weather forecast, so live accuracy should not be expected to reach it. In the headline run the model loses to the baseline only in December 2026 (3.90% vs 3.48%), and October is close (3.77% vs 3.94%). The sensitivity check loses both months (October 4.09%, December 4.10%).
 
 **How forecast weather is matched to each hour.** Training is the same in all runs: each monthly model learns from observed weather in earlier months. Only the scoring weather changes. Open-Meteo's `previous_dayN` value is the weather predicted about N days before the hour.
 
-- **Monthly backtest (headline):** lead = day of month, capped at 7. Days 1 to 7 use `previous_day1` to `previous_day7`; day 8 onward uses `previous_day7`, the longest lead archived. The month is predicted in one shot, so the true horizon on those later days is 8 to 31 days and the weather there is somewhat optimistic. 6,745 of the 8,473 rows use lead 7.
-- **7-day rolling origin (secondary):** the year is cut into consecutive 7-day blocks starting `2026-01-01`. With the origin at the end of day D, days D+1 to D+7 use leads 1 to 7, as in the live forecast. The same monthly models are used, so a block that crosses a month end is partly scored by a model trained on a few days after its origin.
+- **7-day rolling origin (headline):** the year is cut into consecutive 7-day blocks starting `2026-01-01`. With the origin at the end of day D, days D+1 to D+7 use leads 1 to 7, as in the live forecast. The same monthly models are used, so a block that crosses a month end is partly scored by a model trained on a few days after its origin.
+- **Day-of-month leads (sensitivity check):** lead = day of month, capped at 7. Days 1 to 7 use `previous_day1` to `previous_day7`; day 8 onward uses `previous_day7`, the longest lead archived. The month is predicted in one shot, so the true horizon on those later days is 8 to 31 days and the weather there is somewhat optimistic. 6,745 of the 8,473 rows use lead 7. It shows how the result holds up when most hours use the longest lead.
 
-No scored hour was missing from the archive, so none fell back to observed weather. The archive is a fixed pull ending `2026-12-20`; later hours fall back to observed weather and are counted in `data/gold/realistic_backtest_report.json`. Extend the pull as the backtest window moves on, or the realistic score will drift toward the upper bound.
+No scored hour was missing from the archive, so none fell back to observed weather. The archive is a fixed pull ending `2026-12-20`; later hours fall back to observed weather and are counted in `data/gold/realistic_backtest_report.json`. Extend the pull as the backtest window moves on, or the forecast-weather scores will drift toward the upper bound.
 
 **90% prediction interval coverage** (share of hours where the actual fell inside the interval):
 
 | Interval calibrated on | Scored on | Coverage | Coverage, held-out month |
 |---|---|---:|---:|
-| Forecast-weather residuals (used for the live forecast) | Forecast-weather backtest | 89.8% | 88.5% |
-| Observed-weather residuals (previous method) | Forecast-weather backtest | 78.2% | n/a |
-| Observed-weather residuals | Observed-weather backtest | 89.8% | 88.9% |
+| **Forecast-weather residuals (used for the live forecast)** | **Headline run: 7-day rolling origin** | **92.0%** | n/a |
+| Forecast-weather residuals (used for the live forecast) | Sensitivity check: day-of-month leads (the calibration run) | 89.8% | 88.5% |
+| Observed-weather residuals (previous method) | Sensitivity check: day-of-month leads | 78.2% | n/a |
+| Observed-weather residuals | Observed weather (upper bound) | 89.8% | 88.9% |
 
-The old interval was too narrow for real forecast weather, so live intervals now use the forecast-weather residuals. The 89.8% figures are optimistic because they are measured on the same residuals used for calibration. The held-out column calibrates on the other 11 months and is the fairer number.
+The old interval was too narrow for real forecast weather, so live intervals now use the forecast-weather residuals. The offsets are the 5th and 95th percentiles, by hour of day, of the residuals from the day-of-month run. The 92.0% applies those offsets to the headline run's 8,473 hours. It is not an independent test: both runs share the same hours and models, and differ only in weather lead. It sits above 90% because most calibration rows use the longest lead. The 89.8% figures are measured on the same residuals used for calibration, so they are optimistic. The held-out column calibrates on the other 11 months and was measured only within each calibration run.
 
 ## Weather-Adjusted Anomaly Detection
 
@@ -114,8 +115,8 @@ The old interval was too narrow for real forecast weather, so live intervals now
 
 | `model_name` | Meaning |
 |---|---|
-| `HistGradientBoosting_ForecastWeather` | Archived forecast weather (realistic), monthly backtest |
-| `HistGradientBoosting_ForecastWeather_7dOrigin` | Archived forecast weather, 7-day rolling origin |
+| `HistGradientBoosting_ForecastWeather_7dOrigin` | **Headline**, listed first: archived forecast weather (realistic), 7-day rolling origin |
+| `HistGradientBoosting_ForecastWeather` | Sensitivity check: archived forecast weather, day-of-month leads |
 | `HistGradientBoosting` | Observed weather (upper bound) |
 | `SeasonalNaive_168h` | Baseline, uses no weather |
 
@@ -125,11 +126,11 @@ Quarantined records are stored in DuckDB table `silver_rejects` and `data/silver
 
 ## Operational Value: What the Accuracy Gain Means
 
-The backtest gains are model metrics. They are quoted here on archived forecast weather, the realistic case. Here is what they mean for the decisions a grid or utility operations team makes from a day-ahead to week-ahead demand forecast. No dollar savings are claimed; the value is framed in forecast error and operational readiness.
+The backtest gains are model metrics. They are quoted here for the headline run: archived forecast weather (realistic), 7-day rolling origin. Here is what they mean for the decisions a grid or utility operations team makes from a day-ahead to week-ahead demand forecast. No dollar savings are claimed; the value is framed in forecast error and operational readiness.
 
-- **Tighter reserve and commitment planning.** Across 8,473 out-of-sample hours, RMSE fell from 1,495.86 MW to 1,066.47 MW (-28.7%). Smaller forecast misses leave less uncertainty to cover with operating reserve or last-minute supply adjustments.
-- **Better forecasts in the hours that cost the most to get wrong.** During On-Peak hours (IESO hours 12–17), MAPE fell from 7.78% to 5.28% (-32.2%). On-peak errors drive decisions about committing peaking resources and scheduling imports or exports, so accuracy matters most in exactly this window.
-- **Stronger summer peak readiness.** Summer MAPE fell from 9.60% to 6.46% (-32.7%), the largest seasonal gain in percentage points. Summer is also where weather forecast error costs the most: the observed weather (upper bound) figure is 3.94%. Summer peaks are driven by cooling load, which a prior-week baseline cannot anticipate when temperatures shift. The model uses forecast temperature directly.
+- **Tighter reserve and commitment planning.** Across 8,473 out-of-sample hours, RMSE fell from 1,495.86 MW to 1,060.86 MW (-29.1%). Smaller forecast misses leave less uncertainty to cover with operating reserve or last-minute supply adjustments.
+- **Better forecasts in the hours that cost the most to get wrong.** During On-Peak hours (IESO hours 12–17), MAPE fell from 7.78% to 5.01% (-35.6%). On-peak errors drive decisions about committing peaking resources and scheduling imports or exports, so accuracy matters most in exactly this window.
+- **Stronger summer peak readiness.** Summer MAPE fell from 9.60% to 6.23% (-35.1%), the largest seasonal gain in percentage points. Summer is also where weather forecast error costs the most: the observed weather (upper bound) figure is 3.94%. Summer peaks are driven by cooling load, which a prior-week baseline cannot anticipate when temperatures shift. The model uses forecast temperature directly.
 - **A forecast range, not just a point.** Each of the 168 forecast hours carries a calibrated 90% interval based on forecast-weather backtest residuals for that hour of day (average band width about 2,816 MW). Planners can size contingency against the upper band instead of the point forecast alone.
 - **A baseline on every row.** `fact_forecast_7d` stores the 168-hour Seasonal Naive value beside each forecast, so reviewers can see where the model departs from "same hour last week" (average delta -1,579 MW, -8.9%, over the published week).
 
@@ -151,7 +152,7 @@ The short version of the design choices. The full reasoning, with file and run r
 
 - **DuckDB + Parquet + GitHub Actions, not Spark or an always-on warehouse.** The dataset is 43,536 hourly rows refreshed once a day. On the two successful GitHub Actions runs, the pipeline step took 52–56 seconds and the full job, including dependency install and tests, took 86–91 seconds. An in-process engine on a runner that exists only during the job avoids cluster start-up and idle capacity. The repository is public, and GitHub does not bill standard-runner minutes for public repositories.
 - **When to migrate.** Revisit Spark, Fabric, or a served warehouse if granularity or volume outgrows one machine, many consumers need concurrent access, the organization standardizes on a governed platform, or the workload becomes streaming. The Bronze/Silver/Gold layout matches lakehouse medallion designs, so a migration would move layers rather than redesign them.
-- **HistGradientBoosting over a naive baseline, and over deep learning for now.** With 25 features, the model reached 4.68% MAPE on archived forecast weather against 6.57% for Seasonal Naive (3.56% on observed weather, the upper bound). It trains quickly on a CPU runner, uses a fixed seed, and keeps an explicit, auditable feature set. No deep learning model was benchmarked here; one would need to beat 4.68% on the same forecast-weather backtest by enough to justify the added complexity. The model beat the baseline in 10 of 12 backtest months, losing in October and December 2026.
+- **HistGradientBoosting over a naive baseline, and over deep learning for now.** With 25 features, the model reached 4.50% MAPE on archived forecast weather (7-day rolling origin) against 6.57% for Seasonal Naive (3.56% on observed weather, the upper bound). It trains quickly on a CPU runner, uses a fixed seed, and keeps an explicit, auditable feature set. No deep learning model was benchmarked here; one would need to beat 4.50% on the same forecast-weather backtest by enough to justify the added complexity. The model beat the baseline in 11 of 12 backtest months, losing in December 2026.
 - **Guards against silent drift.** Bronze records a SHA-256 manifest of every source file. Silver quarantines invalid or missing hours in `silver_rejects` (24 missing-hour gaps on the verified run) instead of dropping them. Silver and Gold tables are rebuilt with `CREATE OR REPLACE`, so reruns do not duplicate rows. Gold publishes 9 quality checks, and the `pytest` step that follows in the daily workflow fails the run if any check fails.
 
 ## Local Run & Verification
