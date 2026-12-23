@@ -89,7 +89,7 @@ table fact_hourly_load
 
 	column is_anomaly
 		dataType: boolean
-		formatString: "TRUE";"TRUE";"FALSE"
+		formatString: """TRUE"";""TRUE"";""FALSE"""
 		lineageTag: 20000000-0000-4000-8000-000000000313
 		summarizeBy: none
 		sourceColumn: is_anomaly

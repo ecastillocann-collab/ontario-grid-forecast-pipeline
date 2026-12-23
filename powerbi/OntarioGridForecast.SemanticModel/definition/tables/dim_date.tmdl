@@ -63,14 +63,14 @@ table dim_date
 
 	column is_weekend
 		dataType: boolean
-		formatString: "TRUE";"TRUE";"FALSE"
+		formatString: """TRUE"";""TRUE"";""FALSE"""
 		lineageTag: 20000000-0000-4000-8000-000000000109
 		summarizeBy: none
 		sourceColumn: is_weekend
 
 	column is_ontario_holiday
 		dataType: boolean
-		formatString: "TRUE";"TRUE";"FALSE"
+		formatString: """TRUE"";""TRUE"";""FALSE"""
 		lineageTag: 20000000-0000-4000-8000-000000000110
 		summarizeBy: none
 		sourceColumn: is_ontario_holiday
