@@ -108,7 +108,7 @@
                 }
               }
             },
-            "axisTitle": {
+            "titleText": {
               "expr": {
                 "Literal": {
                   "Value": "'Temperature (°C)'"
@@ -182,7 +182,7 @@
                 }
               }
             },
-            "axisTitle": {
+            "titleText": {
               "expr": {
                 "Literal": {
                   "Value": "'Ontario demand (MW)'"

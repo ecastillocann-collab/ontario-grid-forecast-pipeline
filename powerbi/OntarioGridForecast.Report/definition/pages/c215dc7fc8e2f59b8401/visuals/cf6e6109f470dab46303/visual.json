@@ -232,7 +232,7 @@
                 }
               }
             },
-            "axisTitle": {
+            "titleText": {
               "expr": {
                 "Literal": {
                   "Value": "'Residual z-score'"

@@ -213,10 +213,10 @@
                 }
               }
             },
-            "axisTitle": {
+            "titleText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Ontario demand (MW)'"
+                  "Value": "'MW'"
                 }
               }
             },

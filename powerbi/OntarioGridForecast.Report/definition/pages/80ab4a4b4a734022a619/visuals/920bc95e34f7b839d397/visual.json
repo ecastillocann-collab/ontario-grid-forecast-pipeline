@@ -127,7 +127,7 @@
                 }
               }
             },
-            "axisTitle": {
+            "titleText": {
               "expr": {
                 "Literal": {
                   "Value": "'IESO hour'"
