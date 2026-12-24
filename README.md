@@ -21,7 +21,7 @@ Weather-adjusted residual z-score timeline (`±2.5σ` threshold bands) isolating
 ### 3. Model Accuracy & Backtest Audit
 12-month expanding-window walk-forward evaluation (`8,473` out-of-sample hours in 2026) of `HistGradientBoosting` against the 168-hour Seasonal Naive baseline (`6.57%` MAPE). Scored on archived forecast weather (realistic) with a 7-day rolling origin, the model reaches `4.50%` MAPE (`-31.5%` against the baseline; `-35.6%` during On-Peak hours). The image and the model accuracy measures in the report show this headline run. The page also has TOU/seasonal breakdowns and the `9 / 9 PASS` pipeline DQ scorecard.
 
-![Model Accuracy & Backtest Audit](docs/images/03-model-accuracy-audit.png)
+![Accuracy & Backtest](docs/images/03-model-accuracy-audit.png)
 
 ## Architecture
 
