@@ -10,25 +10,26 @@
     "tabOrder": 13000
   },
   "visual": {
-    "visualType": "scatterChart",
+    "visualType": "stackedColumnChart",
     "query": {
       "queryState": {
-        "X": {
+        "Category": {
           "projections": [
             {
               "field": {
                 "Column": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "fact_hourly_load"
+                      "Entity": "dim_date"
                     }
                   },
-                  "Property": "timestamp_local"
+                  "Property": "date"
                 }
               },
-              "queryRef": "fact_hourly_load.timestamp_local",
-              "nativeQueryRef": "timestamp_local",
-              "displayName": "Hour (local)"
+              "queryRef": "dim_date.date",
+              "nativeQueryRef": "date",
+              "displayName": "Date",
+              "active": true
             }
           ]
         },
@@ -36,41 +37,118 @@
           "projections": [
             {
               "field": {
-                "Column": {
+                "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "fact_hourly_load"
+                      "Entity": "_Measures"
                     }
                   },
-                  "Property": "residual_zscore"
+                  "Property": "Daily Surge Z"
                 }
               },
-              "queryRef": "fact_hourly_load.residual_zscore",
-              "nativeQueryRef": "residual_zscore",
-              "displayName": "Residual z-score"
+              "queryRef": "_Measures.Daily Surge Z",
+              "nativeQueryRef": "Daily Surge Z",
+              "displayName": "Surge"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "_Measures"
+                    }
+                  },
+                  "Property": "Daily Drop Z"
+                }
+              },
+              "queryRef": "_Measures.Daily Drop Z",
+              "nativeQueryRef": "Daily Drop Z",
+              "displayName": "Drop"
             }
           ]
         },
-        "Series": {
+        "Tooltips": {
           "projections": [
             {
               "field": {
-                "Column": {
+                "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "fact_hourly_load"
+                      "Entity": "_Measures"
                     }
                   },
-                  "Property": "anomaly_direction"
+                  "Property": "Daily Event Label"
                 }
               },
-              "queryRef": "fact_hourly_load.anomaly_direction",
-              "nativeQueryRef": "anomaly_direction",
-              "displayName": "Direction",
-              "active": true
+              "queryRef": "_Measures.Daily Event Label",
+              "nativeQueryRef": "Daily Event Label",
+              "displayName": "Event"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "_Measures"
+                    }
+                  },
+                  "Property": "Daily Extreme Hour"
+                }
+              },
+              "queryRef": "_Measures.Daily Extreme Hour",
+              "nativeQueryRef": "Daily Extreme Hour",
+              "displayName": "Extreme hour (local)"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "_Measures"
+                    }
+                  },
+                  "Property": "Daily Extreme Demand MW"
+                }
+              },
+              "queryRef": "_Measures.Daily Extreme Demand MW",
+              "nativeQueryRef": "Daily Extreme Demand MW",
+              "displayName": "Demand at that hour"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "_Measures"
+                    }
+                  },
+                  "Property": "Daily Extreme Temp (°C)"
+                }
+              },
+              "queryRef": "_Measures.Daily Extreme Temp (°C)",
+              "nativeQueryRef": "Daily Extreme Temp (°C)",
+              "displayName": "Temp °C at that hour"
             }
           ]
         }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "dim_date"
+                  }
+                },
+                "Property": "date"
+              }
+            },
+            "direction": "Ascending"
+          }
+        ],
+        "isDefaultSort": false
       }
     },
     "objects": {
@@ -106,6 +184,13 @@
               "expr": {
                 "Literal": {
                   "Value": "10D"
+                }
+              }
+            },
+            "axisType": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Scalar'"
                 }
               }
             }
@@ -231,32 +316,6 @@
           }
         }
       ],
-      "bubbles": [
-        {
-          "properties": {
-            "bubbleSize": {
-              "expr": {
-                "Literal": {
-                  "Value": "-20D"
-                }
-              }
-            }
-          }
-        }
-      ],
-      "fillPoint": [
-        {
-          "properties": {
-            "show": {
-              "expr": {
-                "Literal": {
-                  "Value": "true"
-                }
-              }
-            }
-          }
-        }
-      ],
       "dataPoint": [
         {
           "properties": {
@@ -273,30 +332,7 @@
             }
           },
           "selector": {
-            "data": [
-              {
-                "scopeId": {
-                  "Comparison": {
-                    "ComparisonKind": 0,
-                    "Left": {
-                      "Column": {
-                        "Expression": {
-                          "SourceRef": {
-                            "Entity": "fact_hourly_load"
-                          }
-                        },
-                        "Property": "anomaly_direction"
-                      }
-                    },
-                    "Right": {
-                      "Literal": {
-                        "Value": "'Surge'"
-                      }
-                    }
-                  }
-                }
-              }
-            ]
+            "metadata": "_Measures.Daily Surge Z"
           }
         },
         {
@@ -314,30 +350,7 @@
             }
           },
           "selector": {
-            "data": [
-              {
-                "scopeId": {
-                  "Comparison": {
-                    "ComparisonKind": 0,
-                    "Left": {
-                      "Column": {
-                        "Expression": {
-                          "SourceRef": {
-                            "Entity": "fact_hourly_load"
-                          }
-                        },
-                        "Property": "anomaly_direction"
-                      }
-                    },
-                    "Right": {
-                      "Literal": {
-                        "Value": "'Drop'"
-                      }
-                    }
-                  }
-                }
-              }
-            ]
+            "metadata": "_Measures.Daily Drop Z"
           }
         }
       ],
@@ -450,7 +463,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Weather-Adjusted Residual Z-Score Timeline'"
+                  "Value": "'Weather-Adjusted Residual Z-Score by Day'"
                 }
               }
             },
@@ -509,7 +522,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Anomaly hours only (|z| ≥ 2.5) · dashed lines mark the ±2.5σ detection thresholds'"
+                  "Value": "'Daily signed extreme z (hour with the largest |z|) · anomaly days only (|z| ≥ 2.5) · dashed lines mark the ±2.5σ thresholds'"
                 }
               }
             },
@@ -650,7 +663,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Scatter of anomaly z-scores over time, colored by surge or drop'"
+                  "Value": "'Column chart of the most extreme signed residual z-score on each anomaly day, surges in red above zero and drops in blue below zero, with threshold lines at plus and minus 2.5'"
                 }
               }
             }
@@ -659,63 +672,5 @@
       ]
     },
     "drillFilterOtherVisuals": true
-  },
-  "filterConfig": {
-    "filters": [
-      {
-        "field": {
-          "Column": {
-            "Expression": {
-              "SourceRef": {
-                "Entity": "fact_hourly_load"
-              }
-            },
-            "Property": "is_anomaly"
-          }
-        },
-        "type": "Categorical",
-        "filter": {
-          "Version": 2,
-          "From": [
-            {
-              "Name": "t",
-              "Entity": "fact_hourly_load",
-              "Type": 0
-            }
-          ],
-          "Where": [
-            {
-              "Condition": {
-                "In": {
-                  "Expressions": [
-                    {
-                      "Column": {
-                        "Expression": {
-                          "SourceRef": {
-                            "Source": "t"
-                          }
-                        },
-                        "Property": "is_anomaly"
-                      }
-                    }
-                  ],
-                  "Values": [
-                    [
-                      {
-                        "Literal": {
-                          "Value": "true"
-                        }
-                      }
-                    ]
-                  ]
-                }
-              }
-            }
-          ]
-        },
-        "name": "f43fedf6cd94f45f9ccc",
-        "howCreated": "User"
-      }
-    ]
   }
 }

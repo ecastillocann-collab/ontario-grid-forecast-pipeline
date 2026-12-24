@@ -463,3 +463,71 @@
 // Mean residual z-score of the hourly rows in context. Scatter Y for the anomaly z-score timeline; equals the hour's value when Details is timestamp_local.
 [Scatter Residual Z-Score] :=
     AVERAGE(fact_hourly_load[residual_zscore])
+
+// Signed residual z-score of the hour with the largest |z| in context; blank unless that |z| >= 2.5. An exact +/- tie returns the surge.
+[Daily Signed Extreme Z] :=
+    VAR _Anomalous =
+        FILTER(fact_hourly_load, ABS(fact_hourly_load[residual_zscore]) >= 2.5)
+    VAR _MaxAbs =
+        MAXX(_Anomalous, ABS(fact_hourly_load[residual_zscore]))
+    RETURN
+        MAXX(
+            FILTER(_Anomalous, ABS(fact_hourly_load[residual_zscore]) = _MaxAbs),
+            fact_hourly_load[residual_zscore]
+        )
+
+// Daily signed extreme z-score on days whose most extreme anomaly hour is a surge; blank otherwise.
+[Daily Surge Z] :=
+    IF([Daily Signed Extreme Z] > 0, [Daily Signed Extreme Z])
+
+// Daily signed extreme z-score on days whose most extreme anomaly hour is a drop; blank otherwise.
+[Daily Drop Z] :=
+    IF([Daily Signed Extreme Z] < 0, [Daily Signed Extreme Z])
+
+// Local timestamp of the hour behind Daily Signed Extreme Z (earliest hour if tied); blank on days without an anomaly.
+[Daily Extreme Hour] :=
+    VAR _Z = [Daily Signed Extreme Z]
+    RETURN
+        IF(
+            NOT ISBLANK(_Z),
+            MINX(
+                FILTER(fact_hourly_load, fact_hourly_load[residual_zscore] = _Z),
+                fact_hourly_load[timestamp_local]
+            )
+        )
+
+// Ontario demand (MW) at Daily Extreme Hour; blank on days without an anomaly.
+[Daily Extreme Demand MW] :=
+    VAR _Hour = [Daily Extreme Hour]
+    RETURN
+        IF(
+            NOT ISBLANK(_Hour),
+            MAXX(
+                FILTER(fact_hourly_load, fact_hourly_load[timestamp_local] = _Hour),
+                fact_hourly_load[ontario_demand_mw]
+            )
+        )
+
+// Temperature (deg C) at Daily Extreme Hour; blank on days without an anomaly.
+[Daily Extreme Temp (°C)] :=
+    VAR _Hour = [Daily Extreme Hour]
+    RETURN
+        IF(
+            NOT ISBLANK(_Hour),
+            MAXX(
+                FILTER(fact_hourly_load, fact_hourly_load[timestamp_local] = _Hour),
+                fact_hourly_load[temp_c]
+            )
+        )
+
+// Name of the verified grid event on its date (2022-05-21, 2026-01-25, 2026-06-30); blank on every other day.
+[Daily Event Label] :=
+    IF(
+        NOT ISBLANK([Daily Signed Extreme Z]),
+        SWITCH(
+            SELECTEDVALUE(dim_date[date]),
+            DATE(2022, 5, 21), "May 2022 Ontario Derecho",
+            DATE(2026, 1, 25), "Jan 2026 Cold Snap",
+            DATE(2026, 6, 30), "Jun 2026 Heatwave"
+        )
+    )

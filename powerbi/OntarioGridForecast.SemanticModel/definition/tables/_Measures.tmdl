@@ -567,6 +567,93 @@ table _Measures
 		displayFolder: Report Support
 		lineageTag: 30000000-0000-4000-8000-000000000053
 
+	/// Signed residual z-score of the hour with the largest |z| in context; blank unless that |z| >= 2.5. An exact +/- tie returns the surge.
+	measure 'Daily Signed Extreme Z' =
+			VAR _Anomalous =
+			    FILTER(fact_hourly_load, ABS(fact_hourly_load[residual_zscore]) >= 2.5)
+			VAR _MaxAbs =
+			    MAXX(_Anomalous, ABS(fact_hourly_load[residual_zscore]))
+			RETURN
+			    MAXX(
+			        FILTER(_Anomalous, ABS(fact_hourly_load[residual_zscore]) = _MaxAbs),
+			        fact_hourly_load[residual_zscore]
+			    )
+		formatString: +0.00;-0.00;0.00
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000054
+
+	/// Daily signed extreme z-score on days whose most extreme anomaly hour is a surge; blank otherwise.
+	measure 'Daily Surge Z' = IF([Daily Signed Extreme Z] > 0, [Daily Signed Extreme Z])
+		formatString: +0.00;-0.00;0.00
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000055
+
+	/// Daily signed extreme z-score on days whose most extreme anomaly hour is a drop; blank otherwise.
+	measure 'Daily Drop Z' = IF([Daily Signed Extreme Z] < 0, [Daily Signed Extreme Z])
+		formatString: +0.00;-0.00;0.00
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000056
+
+	/// Local timestamp of the hour behind Daily Signed Extreme Z (earliest hour if tied); blank on days without an anomaly.
+	measure 'Daily Extreme Hour' =
+			VAR _Z = [Daily Signed Extreme Z]
+			RETURN
+			    IF(
+			        NOT ISBLANK(_Z),
+			        MINX(
+			            FILTER(fact_hourly_load, fact_hourly_load[residual_zscore] = _Z),
+			            fact_hourly_load[timestamp_local]
+			        )
+			    )
+		formatString: yyyy-mm-dd hh:nn
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000057
+
+	/// Ontario demand (MW) at Daily Extreme Hour; blank on days without an anomaly.
+	measure 'Daily Extreme Demand MW' =
+			VAR _Hour = [Daily Extreme Hour]
+			RETURN
+			    IF(
+			        NOT ISBLANK(_Hour),
+			        MAXX(
+			            FILTER(fact_hourly_load, fact_hourly_load[timestamp_local] = _Hour),
+			            fact_hourly_load[ontario_demand_mw]
+			        )
+			    )
+		formatString: #,0" MW"
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000058
+
+	/// Temperature (deg C) at Daily Extreme Hour; blank on days without an anomaly.
+	measure 'Daily Extreme Temp (°C)' =
+			VAR _Hour = [Daily Extreme Hour]
+			RETURN
+			    IF(
+			        NOT ISBLANK(_Hour),
+			        MAXX(
+			            FILTER(fact_hourly_load, fact_hourly_load[timestamp_local] = _Hour),
+			            fact_hourly_load[temp_c]
+			        )
+			    )
+		formatString: 0.0
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000059
+
+	/// Name of the verified grid event on its date (2022-05-21, 2026-01-25, 2026-06-30); blank on every other day.
+	measure 'Daily Event Label' =
+			IF(
+			    NOT ISBLANK([Daily Signed Extreme Z]),
+			    SWITCH(
+			        SELECTEDVALUE(dim_date[date]),
+			        DATE(2022, 5, 21), "May 2022 Ontario Derecho",
+			        DATE(2026, 1, 25), "Jan 2026 Cold Snap",
+			        DATE(2026, 6, 30), "Jun 2026 Heatwave"
+			    )
+			)
+		formatString: @
+		displayFolder: Report Support
+		lineageTag: 30000000-0000-4000-8000-000000000060
+
 	column _Placeholder
 		dataType: string
 		isHidden
