@@ -51,7 +51,7 @@ flowchart LR
   - **Model Accuracy**: `Model MAPE %`, `Baseline MAPE %`, `Model WAPE %`, `Model RMSE MW`, `MAPE Improvement %`, `On-Peak MAPE Improvement %`
   - **Pipeline Health**: `Pipeline Checks Passed`, `Pipeline Total Checks`, `Pipeline Pass Rate %`, `Pipeline Health Label`
   - **Report Support**: 22 helper measures used only by the report pages
-- **PBIR Enhanced Report Format**: three pages in `OntarioGridForecast.Report/definition/`. `powerbi/scripts/validate_pbir.py` checks every file against its declared Microsoft JSON schema (needs `jsonschema`); `powerbi/scripts/check_bindings.py` checks every field reference against the TMDL model.
+- **PBIR Enhanced Report Format**: three pages in `OntarioGridForecast.Report/definition/`. `powerbi/scripts/validate_pbir.py` checks every file against its declared Microsoft JSON schema (needs `jsonschema`); `powerbi/scripts/check_bindings.py` checks every field reference against the TMDL model; `powerbi/scripts/check_visualtypes.py [--report DIR]` checks that every visual is a built-in type with valid query roles.
 - **Custom Theme**: `powerbi/theme-ontario-grid-architectural.json` (registered in `OntarioGridForecast.Report/StaticResources/RegisteredResources/OntarioGridArchitectural.json`).
 
 ## Data Sources (Live, Zero API Key)
