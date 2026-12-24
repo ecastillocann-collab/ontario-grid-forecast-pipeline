@@ -2,11 +2,11 @@
 
 Production-grade Python + DuckDB analytics engineering pipeline and Power BI (`PBIP` / TMDL) executive reporting suite that ingests live Ontario hourly electricity demand (IESO) and hourly weather (Open-Meteo), runs 12-month walk-forward backtested 7-day hourly demand forecasting, detects weather-adjusted peak load anomalies, and publishes a star-schema Gold layer for Power BI.
 
-## Power BI Report Previews
+## Power BI Report
 
-Built as a standards-compliant Power BI Project (`powerbi/OntarioGridForecast.pbip`) with TMDL semantic model definitions, a custom light architectural theme (`OntarioGridArchitectural.json`), and 50 explicit DAX measures: 28 analytical measures across 5 display folders, plus 22 in `Report Support` for card subtitles, chart axes and table ranking.
+Built as a standards-compliant Power BI Project (`powerbi/OntarioGridForecast.pbip`) with TMDL semantic model definitions, a custom light architectural theme (`OntarioGridArchitectural.json`), and 60 explicit DAX measures: 28 analytical measures across 5 display folders, plus 32 in `Report Support` for card subtitles, chart axes and table ranking.
 
-These images are **rendered from Gold data via `render_previews.py` (not Power BI screenshots)**. The PBIP report pages in `powerbi/OntarioGridForecast.Report/definition` contain the real Power BI visuals bound to the semantic model; their layout and some figures can differ from the previews.
+Exported from Power BI Desktop (PDF export of the report)
 
 ### 1. Grid Operations & 7-Day Forecast
 14-day hourly actual demand transitioning into the 7-day weather-aware `HistGradientBoosting` forecast with a calibrated 90% prediction interval, 168-hour Seasonal Naive baseline comparison (`-1,579 MW` / `-8.9%` avg delta), U-shaped temperature sensitivity curve, and Ontario TOU 24-hour load profile. The interval averages about 2,816 MW wide.
@@ -50,7 +50,7 @@ flowchart LR
   - **Anomalies**: `Anomaly Hours`, `Surge Hours`, `Drop Hours`, `Severe Anomaly Hours`, `Max Positive Residual MW`, `Max Negative Residual MW`, `Anomaly Rate %`
   - **Model Accuracy**: `Model MAPE %`, `Baseline MAPE %`, `Model WAPE %`, `Model RMSE MW`, `MAPE Improvement %`, `On-Peak MAPE Improvement %`
   - **Pipeline Health**: `Pipeline Checks Passed`, `Pipeline Total Checks`, `Pipeline Pass Rate %`, `Pipeline Health Label`
-  - **Report Support**: 22 helper measures used only by the report pages
+  - **Report Support**: 32 helper measures used only by the report pages
 - **PBIR Enhanced Report Format**: three pages in `OntarioGridForecast.Report/definition/`. `powerbi/scripts/validate_pbir.py` checks every file against its declared Microsoft JSON schema (needs `jsonschema`); `powerbi/scripts/check_bindings.py` checks every field reference against the TMDL model; `powerbi/scripts/check_visualtypes.py [--report DIR]` checks that every visual is a built-in type with valid query roles.
 - **Custom Theme**: `powerbi/theme-ontario-grid-architectural.json` (registered in `OntarioGridForecast.Report/StaticResources/RegisteredResources/OntarioGridArchitectural.json`).
 
@@ -173,9 +173,6 @@ python -m ontario_grid.pipeline
 
 # Run automated schema, DQ, backtest, and consistency tests
 pytest -v
-
-# Re-render the 3 publication-grade 1920x1080 Power BI preview PNGs from data/gold/
-python3 powerbi/scripts/render_previews.py
 ```
 
 ## Automation
